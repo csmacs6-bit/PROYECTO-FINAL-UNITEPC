@@ -1,130 +1,108 @@
-<template>
+﻿<template>
   <q-page class="reports-page">
-    <header class="reports-header">
-      <div>
-        <p>Analitica</p>
-        <h1>Reportes</h1>
-        <span>Resumen visual de gastos, viajes, mantenimiento y estado general.</span>
-      </div>
-    </header>
-
-    <q-tabs v-model="tab" dense active-color="primary" indicator-color="primary" align="left" class="tabs">
-      <q-tab name="gastos" label="Gastos Mensuales" />
-      <q-tab name="viajes" label="Busqueda de Viajes" />
-      <q-tab name="mantenimiento" label="Mantenimiento" />
-      <q-tab name="resumen" label="Resumen General" />
-    </q-tabs>
-
-    <q-tab-panels v-model="tab" animated class="panels">
-      <q-tab-panel name="gastos">
+    <header><h1>Reportes</h1><p>Datos de los registros guardados. Actualización automática cada 30 segundos y al volver a esta ventana.</p></header>
+    <q-linear-progress v-if="loading" indeterminate />
+    <q-banner v-if="loadError" class="bg-red-1 text-negative">{{ loadError }}<template #action><q-btn flat label="Reintentar" @click="load" /></template></q-banner>
+    <section class="filters">
+      <q-input v-model="month" outlined dense clearable type="month" label="Mes de salida (vacío: todos)" />
+      <q-select v-model="truck" outlined dense clearable emit-value map-options :options="records.camiones.map(r => ({ label: r.plate, value: r.id }))" label="Camión" />
+      <q-select v-model="driver" outlined dense clearable emit-value map-options :options="records.conductores.map(r => ({ label: r.name, value: r.id }))" label="Conductor" />
+      <q-select v-model="client" outlined dense clearable emit-value map-options :options="records.clientes.map(r => ({ label: r.name, value: r.id }))" label="Cliente (ida o retorno)" />
+      <q-input v-model="search" outlined dense clearable label="Buscar viaje, ruta o remisión" />
+      <q-btn outline no-caps icon="refresh" label="Actualizar" :loading="loading" @click="load" />
+    </section>
+    <q-tabs v-model="tab" align="left" active-color="primary"><q-tab name="summary" label="Resumen general" /><q-tab name="expenses" label="Gastos mensuales" /><q-tab name="trips" label="Viajes y retornos" /><q-tab name="maintenance" label="Mantenimiento" /><q-tab name="payments" label="Cobros y remisiones" /></q-tabs>
+    <q-tab-panels v-model="tab" animated>
+      <q-tab-panel name="summary">
         <section class="kpi-grid">
-          <kpi-card label="Ingresos" :value="money(totalFreight)" icon="payments" />
-          <kpi-card label="Gastos" :value="money(totalExpenses)" icon="receipt_long" />
-          <kpi-card label="Ganancia" :value="money(totalProfit)" icon="trending_up" />
-          <kpi-card label="Viajes" :value="trips.length" icon="route" />
+          <kpi-card label="Fletes registrados" :value="money(totalFreight)" icon="payments" />
+          <kpi-card label="Cobrado" :value="money(collected)" icon="check_circle" />
+          <kpi-card label="Entregados por cobrar" :value="money(pending)" icon="schedule" />
+          <kpi-card label="Gastos de operación" :value="money(totalExpenses)" icon="receipt_long" />
+          <kpi-card label="Resultado previsto" :value="money(totalFreight - totalExpenses)" icon="trending_up" />
+          <kpi-card label="Cobrado menos gastos" :value="money(collected - totalExpenses)" icon="account_balance_wallet" />
+          <kpi-card label="Viajes registrados" :value="trips.length" icon="route" />
+          <kpi-card label="Por regresar" :value="trips.filter(t => ['Pendiente de retorno', 'En retorno'].includes(t.status)).length" icon="keyboard_return" />
         </section>
-        <div class="chart-placeholder">Grafico de barras apiladas - combustible, peajes, viaticos y otros</div>
+        <q-banner class="q-mt-md bg-blue-1 text-primary">Los fletes registrados incluyen importes aún por completar o cobrar. El resultado previsto no representa dinero cobrado. Los gastos incluyen diésel, viáticos, otros gastos y mantenimientos. Los cobros anteriores por carga se conservan como crédito hasta asignarlos a sus remisiones.</q-banner>
       </q-tab-panel>
-
-      <q-tab-panel name="viajes">
-        <div class="chart-placeholder">Panel de busqueda avanzada de viajes con filtros por fechas, camion, conductor y cliente</div>
+      <q-tab-panel name="expenses">
+        <q-table title="Gastos por mes" :rows="monthlyExpenses" :columns="expenseColumns" row-key="month" flat bordered no-data-label="No hay gastos registrados." :pagination="{ rowsPerPage: 12 }" />
+        <p>Los gastos del viaje se agrupan por fecha de salida; las cargas adicionales de combustible, por su fecha de registro. El diésel inicial se cuenta una sola vez. El mantenimiento se agrupa por fecha del servicio.</p>
       </q-tab-panel>
-
-      <q-tab-panel name="mantenimiento">
-        <div class="chart-placeholder">Grafico de costo por camion y distribucion por tipo de mantenimiento</div>
+      <q-tab-panel name="trips">
+        <q-table title="Viajes de ida y vuelta" :rows="trips" :columns="tripColumns" row-key="id" flat bordered wrap-cells no-data-label="No hay viajes para estos filtros." :pagination="{ rowsPerPage: 15 }" />
       </q-tab-panel>
-
-      <q-tab-panel name="resumen">
-        <section class="kpi-grid">
-          <kpi-card label="Fletes Totales" :value="money(totalFreight)" icon="payments" />
-          <kpi-card label="Gastos Totales" :value="money(totalExpenses)" icon="receipt_long" />
-          <kpi-card label="Ganancia" :value="money(totalProfit)" icon="trending_up" />
-          <kpi-card label="Margen" :value="`${margin}%`" icon="percent" />
-        </section>
+      <q-tab-panel name="maintenance">
+        <kpi-card label="Costo de mantenimiento" :value="money(maintenance.reduce((s, r) => s + Number(r.cost), 0))" icon="build" />
+        <q-table class="q-mt-md" :rows="maintenance" :columns="maintenanceColumns" row-key="id" flat bordered no-data-label="No hay mantenimientos para estos filtros." />
+      </q-tab-panel>
+      <q-tab-panel name="payments">
+        <q-table title="Fletes, retornos y remisiones" :rows="payments" :columns="paymentColumns" row-key="key" flat bordered wrap-cells no-data-label="No hay fletes para estos filtros." :pagination="{ rowsPerPage: 15 }" />
+        <q-btn class="q-mt-md" color="primary" no-caps label="Gestionar facturación y cobros" to="/fletes" />
       </q-tab-panel>
     </q-tab-panels>
   </q-page>
 </template>
-
 <script setup>
 import { computed, ref } from 'vue'
 import KpiCard from 'components/KpiCard.vue'
-import { money, tripExpenses, tripProfit, trips } from 'src/data/mock'
-
-const tab = ref('gastos')
-const totalFreight = computed(() => trips.reduce((sum, trip) => sum + trip.freight, 0))
-const totalExpenses = computed(() => trips.reduce((sum, trip) => sum + tripExpenses(trip), 0))
-const totalProfit = computed(() => trips.reduce((sum, trip) => sum + tripProfit(trip), 0))
-const margin = computed(() => {
-  if (!totalFreight.value) return 0
-  return Math.round((totalProfit.value / totalFreight.value) * 100)
-})
-</script>
-
-<style scoped>
-.reports-page {
-  display: grid;
-  gap: 18px;
-}
-
-.reports-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.reports-header p {
-  margin: 0 0 6px;
-  color: #1d4ed8;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-
-.reports-header h1 {
-  margin: 0;
-  color: #1f2937;
-  font-size: 24px;
-  font-weight: 900;
-}
-
-.reports-header span {
-  display: block;
-  margin-top: 6px;
-  color: #6b7280;
-}
-
-.tabs,
-.panels {
-  border: 1px solid #dbeafe;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0,0,0,.06);
-}
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-.chart-placeholder {
-  display: grid;
-  place-items: center;
-  min-height: 320px;
-  margin-top: 18px;
-  border: 1px dashed #bfdbfe;
-  border-radius: 12px;
-  background: #eff6ff;
-  color: #1e40af;
-  font-weight: 800;
-  text-align: center;
-}
-
-@media (max-width: 900px) {
-  .kpi-grid {
-    grid-template-columns: 1fr;
+import { money } from 'src/data/mock'
+import { records, moduleData } from 'src/services/registrations'
+import { tripRows, freightRows, freightAmount, collectedAmount, pendingAmount, useLiveRecords } from 'src/services/analytics'
+const { loading, loadError, load } = useLiveRecords()
+const tab = ref('summary'), month = ref(''), truck = ref(null), driver = ref(null), client = ref(null), search = ref('')
+const inMonth = date => !month.value || date?.startsWith(month.value)
+const baseTrips = computed(() => tripRows.value.filter(t => (!truck.value || t.truck_id === truck.value) && (!driver.value || t.driver_id === driver.value) && (!client.value || t.client_id === client.value || t.returnCargo?.client_id === client.value) && (!search.value || [t.id, t.description, t.origin, t.destination, t.remissionNumber, t.returnCargo?.description].join(' ').toLowerCase().includes(search.value.toLowerCase()))))
+const trips = computed(() => baseTrips.value.filter(t => inMonth(t.date) || (t.returnCargo && inMonth(t.returnCargo.departureDate || t.returnCargo.arrivalDate))))
+const maintenance = computed(() => moduleData().maintenance.filter(m => inMonth(m.date) && (!truck.value || m.truck_id === truck.value) && ((!driver.value && !client.value && !search.value) || baseTrips.value.some(t => t.truck_id === m.truck_id))))
+const payments = computed(() => freightRows.value.filter(r => inMonth(r.date) && (!client.value || r.client_id === client.value) && (!truck.value && !driver.value && !search.value || baseTrips.value.some(t => r.kind === 'remission' ? t.id === r.id : t.cargo_id === r.id || t.return_cargo_id === r.id))))
+const totalFreight = computed(() => payments.value.filter(r => r.status !== 'Cancelado').reduce((sum, r) => sum + freightAmount(r), 0))
+const collected = computed(() => payments.value.reduce((sum, r) => sum + collectedAmount(r), 0))
+const pending = computed(() => pendingAmount(payments.value))
+const monthlyExpenses = computed(() => {
+  const groups = new Map()
+  function add(date, category, amount) {
+    if (!date || !inMonth(date)) return
+    const key = date.slice(0, 7)
+    if (!groups.has(key)) groups.set(key, { month: key, fuel: 0, food: 0, others: 0, maintenance: 0, total: 0 })
+    const row = groups.get(key); row[category] += Number(amount || 0); row.total += Number(amount || 0)
   }
-}
+  for (const t of baseTrips.value) {
+    // Initial fuel is stored on the trip and mirrored in Combustible.
+    const original = records.viajes.find(r => r.id === t.id)
+    add(t.date, 'fuel', original.fuel); add(t.date, 'food', t.food); add(t.date, 'others', Number(t.others || 0) + Number(t.tolls || 0))
+  }
+  for (const f of records.combustible.filter(f => !f.initial_trip_id && (!truck.value || f.truck_id === truck.value) && (f.trip_id ? baseTrips.value.some(t => t.id === f.trip_id) : !driver.value && !client.value && !search.value))) add(f.date, 'fuel', f.amount ?? Number(f.liters) * Number(f.price))
+  for (const m of maintenance.value) add(m.date, 'maintenance', m.cost)
+  return [...groups.values()].sort((a, b) => b.month.localeCompare(a.month))
+})
+const totalExpenses = computed(() => monthlyExpenses.value.reduce((s, r) => s + r.total, 0))
+const cols = values => values.map(c => ({ align: 'left', sortable: true, ...c }))
+const expenseColumns = cols([{ name: 'month', label: 'Mes', field: 'month' }, ...[['fuel', 'Diésel'], ['food', 'Viáticos'], ['others', 'Otros gastos'], ['maintenance', 'Mantenimiento'], ['total', 'Total']].map(([name, label]) => ({ name, label, field: name, format: money }))])
+const tripColumns = cols([
+  { name: 'id', label: 'Viaje', field: 'id' }, { name: 'description', label: 'Descripción', field: 'description' },
+  { name: 'date', label: 'Salida de ida', field: 'date' }, { name: 'truck', label: 'Camión', field: 'truck' }, { name: 'driver', label: 'Conductor', field: 'driver' }, { name: 'client', label: 'Cliente de ida', field: 'client' },
+  { name: 'route', label: 'Ruta de ida', field: t => t.origin + ' → ' + t.destination },
+  { name: 'return', label: 'Carga de retorno', field: t => t.returnCargo ? t.returnCargo.description + ' · ' + t.returnCargo.origin + ' → ' + t.returnCargo.destination : 'Sin registrar' },
+  { name: 'remissionNumber', label: 'Remisión', field: t => t.remissionNumber || '—' },
+  { name: 'outboundFreight', label: 'Flete ida', field: 'outboundFreight', format: money },
+  { name: 'returnFreight', label: 'Flete retorno', field: t => Number(t.returnCargo?.freight || 0), format: money },
+  { name: 'freight', label: 'Flete total', field: 'freight', format: money },
+  { name: 'returnedAt', label: 'Regreso a Cochabamba', field: t => t.returnedAt || '—' }, { name: 'status', label: 'Estado', field: 'status' },
+])
+const maintenanceColumns = cols(['date', 'truck', 'description', 'type', 'status', 'cost'].map((name, i) => ({ name, field: name, label: ['Fecha', 'Camión', 'Descripción', 'Tipo', 'Estado', 'Costo'][i], ...(name === 'cost' ? { format: money } : {}) })))
+const paymentColumns = cols([
+  { name: 'date', label: 'Fecha de salida', field: 'date' }, { name: 'description', label: 'Viaje / carga', field: 'description' }, { name: 'client', label: 'Cliente', field: 'client' },
+  { name: 'remissionNumber', label: 'Remisión', field: r => r.remissionNumber || '—' }, { name: 'freight', label: 'Flete', field: r => Number(r.freight), format: money },
+  { name: 'delivery', label: 'Entrega', field: r => r.completed ? 'Completado' : r.status }, { name: 'invoicedAt', label: 'Fecha facturada', field: r => r.invoicedAt || '—' }, { name: 'dueAt', label: 'Cobro estimado', field: r => r.dueAt || '—' },
+  { name: 'paymentStatus', label: 'Cobro', field: 'paymentStatus' }, { name: 'paidAt', label: 'Fecha cobrada', field: r => r.paidAt || '—' },
+])
+</script>
+<style scoped>
+.reports-page { display: grid; gap: 18px; }
+h1 { margin: 0; color: #1f2937; font-size: 24px; font-weight: 900; }
+p { color: #6b7280; }
+.filters, .kpi-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 800px) { .filters, .kpi-grid { grid-template-columns: 1fr; } }
 </style>

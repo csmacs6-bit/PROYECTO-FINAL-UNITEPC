@@ -15,7 +15,7 @@ export const cargo = []
 export const users = []
 
 export function tripExpenses(trip) {
-  return (trip.fuel || 0) + (trip.tolls || 0) + (trip.food || 0) + (trip.others || 0)
+  return ['fuel', 'tolls', 'food', 'others'].reduce((sum, name) => sum + (Number(trip[name]) || 0), 0)
 }
 
 export function tripProfit(trip) {

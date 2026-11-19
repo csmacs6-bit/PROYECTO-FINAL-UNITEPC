@@ -17,11 +17,13 @@ const props = defineProps({
 const tone = computed(() => {
   const value = props.label.toLowerCase()
 
+  if (value.includes('inactivo') || value.includes('cancelado') || value.includes('mantenimiento') || value.includes('correctivo')) return 'danger'
+
   if (value.includes('activo') || value.includes('disponible') || value.includes('completado') || value.includes('entregado')) {
     return 'success'
   }
 
-  if (value.includes('transito') || value.includes('progreso')) {
+  if (value.includes('transito') || value.includes('progreso') || value.includes('retorno')) {
     return 'primary'
   }
 

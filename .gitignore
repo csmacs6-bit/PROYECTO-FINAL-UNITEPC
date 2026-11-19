@@ -12,3 +12,5 @@ node_modules/
 /backend/storage/framework/sessions/*
 /backend/storage/framework/views/*
 /scripts/httpd-vhosts.before-transportes.conf
+/.transport-verification.json
+/backups/

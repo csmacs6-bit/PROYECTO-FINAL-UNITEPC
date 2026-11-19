@@ -65,7 +65,12 @@ class RegistrationController extends Controller
             }
             if ($field['unique'] ?? false) $rules[$name][] = Rule::unique($module, $name)->ignore($id);
         }
-        if ($module === 'viajes') $rules['arrivalDate'][] = 'required_if:status,Completado';
+        if ($module === 'viajes') $rules['arrivalDate'][] = 'required_if:status,Completado,En retorno,Pendiente de retorno';
+        if ($module === 'cargas' && $id && DB::table('viajes')->where('return_cargo_id', $id)->exists()) {
+            $rules['weight'][0] = 'nullable';
+            $rules['departureDate'][0] = 'nullable';
+            if (!$request->filled('departureDate')) $rules['arrivalDate'] = array_values(array_filter($rules['arrivalDate'], fn ($rule) => $rule !== 'after_or_equal:departureDate'));
+        }
         $validator = Validator::make($request->all(), $rules, [
             'required' => 'El campo :attribute es obligatorio.',
             'unique' => 'El valor de :attribute ya está registrado.',
@@ -83,20 +88,40 @@ class RegistrationController extends Controller
                 $cargo = DB::table('cargas')->find($request->input('cargo_id'));
                 $truck = DB::table('camiones')->find($request->input('truck_id'));
                 $driver = DB::table('conductores')->find($request->input('driver_id'));
-                if ($cargo->client_id != $request->input('client_id')) {
+                if ($cargo && $cargo->client_id != $request->input('client_id')) {
                     $validator->errors()->add('cargo_id', 'La carga seleccionada pertenece a otro cliente.');
                 }
-                if ($cargo->weight > $truck->capacity) {
+                if ($cargo && $cargo->weight > $truck->capacity) {
                     $validator->errors()->add('truck_id', 'El peso de la carga supera la capacidad del camión.');
                 }
-                if (in_array($request->input('status'), ['Programado', 'En transito'])) {
+                if (in_array($request->input('status'), ['Programado', 'En transito', 'En retorno'])) {
                     if ($truck->status === 'Mantenimiento') $validator->errors()->add('truck_id', 'El camión está en mantenimiento.');
                     if ($driver->status !== 'Activo') $validator->errors()->add('driver_id', 'El conductor debe estar activo.');
                     if ($driver->expiresAt < $request->input('date')) $validator->errors()->add('driver_id', 'La licencia vence antes de la salida del viaje.');
                 }
             });
         }
-        return $validator->validate();
+        $data = $validator->validate();
+        if ($module === 'viajes') {
+            foreach (['fuel', 'food', 'others'] as $field) {
+                if (array_key_exists($field, $data)) $data[$field] = $data[$field] ?? 0;
+            }
+        }
+        return $data;
+    }
+
+    private function syncTripFuel(array $trip): void
+    {
+        $query = DB::table('combustible')->where('initial_trip_id', $trip['id']);
+        if ((float) $trip['fuel'] <= 0) {
+            $query->delete();
+            return;
+        }
+        $pricing = json_decode(file_get_contents(base_path('../shared/fuel.json')), true, 512, JSON_THROW_ON_ERROR);
+        $price = (float) $pricing['dieselPricePerLiter'];
+        $data = ['trip_id' => $trip['id'], 'truck_id' => $trip['truck_id'], 'date' => $trip['date'], 'amount' => $trip['fuel'], 'price' => $price, 'liters' => round((float) $trip['fuel'] / $price, 2), 'updated_at' => now()];
+        if ($query->exists()) $query->update($data);
+        else DB::table('combustible')->insert([...$data, 'initial_trip_id' => $trip['id'], 'created_at' => now()]);
     }
 
     private function insert(string $module, array $data): array
@@ -124,6 +149,7 @@ class RegistrationController extends Controller
             $cargo = DB::table('cargas')->where('id', $id)->lockForUpdate()->first();
             abort_unless($cargo, 404, 'La carga ya no existe.');
             abort_unless($cargo->status === 'Entregada', 422, 'Solo puedes registrar el cobro de cargas entregadas.');
+            abort_if(DB::table('viajes')->where('cargo_id', $id)->where('legacyPaidAmount', '>', 0)->exists(), 422, 'Este cobro anterior está aplicado a remisiones. Desmarca sus cobros antes de modificarlo.');
             DB::table('cargas')->where('id', $id)->update([
                 'paymentStatus' => $data['paymentStatus'],
                 'paidAt' => $data['paymentStatus'] === 'Cobrado' ? $data['paidAt'] : null,
@@ -143,11 +169,20 @@ class RegistrationController extends Controller
     {
         $this->authorizeModule($request, $module);
         $data = $this->validateData($request, $module);
-        if ($module === 'viajes') {
-            $cargo = DB::table('cargas')->find($data['cargo_id']);
-            abort_unless($cargo->client_id == $data['client_id'], 422, 'La carga seleccionada pertenece a otro cliente.');
-        }
-        return response()->json(['message' => 'Registro guardado correctamente.', 'data' => $this->insert($module, $data)], 201);
+        return DB::transaction(function () use ($module, $data) {
+            if ($module === 'viajes' && empty($data['cargo_id'])) {
+                $cargo = $this->insert('cargas', [
+                    'description' => $data['description'], 'type' => 'General', 'weight' => null,
+                    'client_id' => $data['client_id'], 'origin' => $data['origin'], 'destination' => $data['destination'],
+                    'freight' => $data['freight'], 'departureDate' => $data['date'], 'arrivalDate' => $data['arrivalDate'] ?? null,
+                    'status' => in_array($data['status'], ['Pendiente de retorno', 'En retorno', 'Completado']) ? 'Entregada' : ($data['status'] === 'En transito' ? 'En transito' : 'Programada'),
+                ]);
+                $data['cargo_id'] = $cargo['id'];
+            }
+            $record = $this->insert($module, $data);
+            if ($module === 'viajes') $this->syncTripFuel($record);
+            return response()->json(['message' => 'Registro guardado correctamente.', 'data' => $record, 'fuelRecords' => $module === 'viajes' ? DB::table('combustible')->orderByDesc('id')->get() : null], 201);
+        });
     }
 
     public function update(Request $request, string $module, int $id)
@@ -155,20 +190,46 @@ class RegistrationController extends Controller
         $this->authorizeModule($request, $module);
         abort_unless(DB::table($module)->find($id), 404, 'El registro ya no existe.');
         return DB::transaction(function () use ($request, $module, $id) {
+            if ($module === 'combustible') abort_if(DB::table($module)->where('id', $id)->whereNotNull('initial_trip_id')->exists(), 422, 'Edita este importe de diésel desde el viaje correspondiente.');
             $data = $this->validateData($request, $module, $id);
+            if ($module === 'viajes') {
+                $existing = DB::table('viajes')->where('id', $id)->lockForUpdate()->first();
+                $data['cargo_id'] = $data['cargo_id'] ?? $existing->cargo_id;
+                $remission = array_key_exists('remissionNumber', $data) ? $data['remissionNumber'] : $existing->remissionNumber;
+                abort_if(($existing->invoicedAt || $existing->paidAt) && ($data['client_id'] != $existing->client_id || $data['cargo_id'] != $existing->cargo_id || $data['freight'] != $existing->freight || $remission !== $existing->remissionNumber || !in_array($data['status'], ['Pendiente de retorno', 'En retorno', 'Completado'])), 422, 'Desmarca el cobro y la facturación antes de cambiar los datos de la remisión.');
+                abort_if($data['status'] === 'En retorno' && !$existing->return_cargo_id, 422, 'Usa Registrar carga de retorno para iniciar el regreso.');
+                abort_if($existing->return_cargo_id && $data['status'] !== $existing->status, 422, 'Usa Cerrar viaje en Cochabamba para completar el retorno.');
+                abort_if($existing->returnedAt && ($data['status'] !== 'Completado' || ($data['arrivalDate'] ?? '') > $existing->returnedAt), 422, 'Este viaje ya tiene registrado su regreso a Cochabamba.');
+                if ($existing->return_cargo_id) {
+                    $returnCargo = DB::table('cargas')->find($existing->return_cargo_id);
+                    abort_if($data['cargo_id'] != $existing->cargo_id || $data['truck_id'] != $existing->truck_id, 422, 'El viaje debe conservar la carga de ida y el camión de su retorno.');
+                    abort_if($returnCargo->departureDate && ($data['arrivalDate'] ?? '') > $returnCargo->departureDate, 422, 'La entrega de ida no puede ser posterior a la salida del retorno.');
+                }
+            }
             $this->protectOwnAccount($request, $module, $id, $data);
             if ($module === 'viajes') {
                 $cargo = DB::table('cargas')->find($data['cargo_id']);
-                abort_unless($cargo->client_id == $data['client_id'], 422, 'La carga seleccionada pertenece a otro cliente.');
+                abort_unless(!$request->filled('cargo_id') || $cargo->client_id == $data['client_id'], 422, 'La carga seleccionada pertenece a otro cliente.');
             }
             if ($module === 'cargas') {
+                $legacyAllocated = DB::table('viajes')->where('cargo_id', $id)->sum('legacyPaidAmount');
+                $originalCargo = DB::table('cargas')->find($id);
+                abort_if($legacyAllocated > 0 && ((float) $data['freight'] !== (float) $originalCargo->freight || $data['client_id'] != $originalCargo->client_id), 422, 'Este flete tiene cobros anteriores aplicados a remisiones.');
+                $returnTrip = DB::table('viajes')->where('return_cargo_id', $id)->first();
+                if ($returnTrip) {
+                    abort_if($data['weight'] > DB::table('camiones')->find($returnTrip->truck_id)->capacity, 422, 'La carga de retorno supera la capacidad del camión.');
+                    abort_if(!empty($data['departureDate']) && $data['departureDate'] < $returnTrip->arrivalDate, 422, 'El retorno no puede salir antes de la entrega de ida.');
+                    abort_if($returnTrip->returnedAt && ($data['status'] !== 'Entregada' || ($data['arrivalDate'] ?? null) !== $returnTrip->returnedAt), 422, 'La carga de retorno debe conservar la fecha de cierre del viaje.');
+                }
                 abort_if(DB::table('viajes')->where('cargo_id', $id)->where('client_id', '!=', $data['client_id'])->exists(), 422, 'Esta carga tiene viajes asociados a su cliente actual.');
             }
             if (!empty($data['password'])) $data['password'] = Hash::make($data['password']);
             else unset($data['password']);
             $data['updated_at'] = now();
             DB::table($module)->where('id', $id)->update($data);
-            return response()->json(['data' => $this->safe(DB::table($module)->find($id)), 'message' => 'Registro actualizado correctamente.']);
+            if ($module === 'viajes' && in_array($data['status'], ['Pendiente de retorno', 'En retorno', 'Completado'])) DB::table('cargas')->where('id', $data['cargo_id'])->update(['status' => 'Entregada', 'updated_at' => now()]);
+            if ($module === 'viajes') $this->syncTripFuel($this->safe(DB::table($module)->find($id)));
+            return response()->json(['data' => $this->safe(DB::table($module)->find($id)), 'message' => 'Registro actualizado correctamente.', 'fuelRecords' => $module === 'viajes' ? DB::table('combustible')->orderByDesc('id')->get() : null]);
         });
     }
 
@@ -183,7 +244,10 @@ class RegistrationController extends Controller
         $this->authorizeModule($request, $module);
         return DB::transaction(function () use ($request, $module, $id) {
             abort_unless(DB::table($module)->find($id), 404, 'El registro ya no existe.');
+            if ($module === 'combustible') abort_if(DB::table($module)->where('id', $id)->whereNotNull('initial_trip_id')->exists(), 422, 'Edita este importe de diésel desde el viaje correspondiente.');
             $this->protectOwnAccount($request, $module, $id, []);
+            if ($module === 'viajes') abort_if(DB::table($module)->where('id', $id)->where(fn ($q) => $q->whereNotNull('invoicedAt')->orWhereNotNull('paidAt')->orWhereNotNull('return_cargo_id'))->exists(), 422, 'No puedes eliminar un viaje con facturación, cobro o retorno registrado.');
+            if ($module === 'cargas') abort_if(DB::table('viajes')->where('return_cargo_id', $id)->exists(), 409, 'Esta carga pertenece al retorno de un viaje.');
             $schema = json_decode(file_get_contents(base_path('../shared/registrations.json')), true, 512, JSON_THROW_ON_ERROR);
             foreach ($schema as $related => $fields) {
                 foreach ($fields as $field) {

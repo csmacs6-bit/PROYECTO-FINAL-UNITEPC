@@ -1,5 +1,7 @@
 <template>
   <q-page class="page">
+    <q-linear-progress v-if="loading" indeterminate />
+    <q-banner v-if="loadError" class="bg-red-1 text-negative">{{ loadError }}<template #action><q-btn flat label="Reintentar" @click="load" /></template></q-banner>
     <section class="hero-card">
       <div class="hero-copy">
         <p>Panel de control</p>
@@ -31,7 +33,7 @@
     <section class="kpi-grid">
       <kpi-card label="Camiones" :value="trucks.length" icon="local_shipping" />
       <kpi-card label="Viajes" :value="trips.length" icon="route" />
-      <kpi-card label="Ingresos" :value="money(totalFreight)" icon="payments" />
+      <kpi-card label="Fletes registrados" :value="money(totalFreight)" icon="payments" />
       <kpi-card label="Combustible" :value="`${totalLiters} L`" icon="local_gas_station" />
     </section>
 
@@ -45,14 +47,14 @@
         <div class="finance-grid">
           <div>
             <span>Fletes Cobrados</span>
-            <strong>{{ money(totalFreight) }}</strong>
+            <strong>{{ money(collected) }}</strong>
           </div>
           <div class="danger">
             <span>Total Gastos</span>
             <strong>{{ money(totalExpenses) }}</strong>
           </div>
           <div>
-            <span>Ganancia Neta</span>
+            <span>Resultado previsto</span>
             <strong>{{ money(netProfit) }}</strong>
           </div>
         </div>
@@ -62,7 +64,7 @@
             <span>Margen de rentabilidad</span>
             <strong>{{ margin }}%</strong>
           </div>
-          <q-linear-progress :value="margin / 100" rounded color="primary" size="10px" />
+          <q-linear-progress :value="Math.max(0, Math.min(1, margin / 100))" rounded color="primary" size="10px" />
         </div>
       </article>
 
@@ -154,46 +156,56 @@
 import { computed } from 'vue'
 import KpiCard from 'components/KpiCard.vue'
 import StatusBadge from 'components/StatusBadge.vue'
-import { fuelRecords, maintenance, money, tripExpenses, tripProfit, trips, trucks } from 'src/data/mock'
+import { money, tripExpenses, tripProfit } from 'src/data/mock'
+import { records, moduleData } from 'src/services/registrations'
+import { tripRows, freightRows, freightAmount, collectedAmount, useLiveRecords } from 'src/services/analytics'
+const { loading, loadError, load } = useLiveRecords()
+const trips = tripRows
+const trucks = computed(() => moduleData().trucks)
+const maintenance = computed(() => moduleData().maintenance)
+const fuelRecords = computed(() => moduleData().fuelRecords)
+const collected = computed(() => freightRows.value.reduce((sum, row) => sum + collectedAmount(row), 0))
+
 
 const todayLabel = new Intl.DateTimeFormat('es-BO', {
+  timeZone: 'America/La_Paz',
   weekday: 'long',
   year: 'numeric',
   month: 'long',
   day: 'numeric',
 }).format(new Date())
 
-const activeTrips = computed(() => trips.filter((trip) => trip.status === 'En transito').length)
-const totalFreight = computed(() => trips.reduce((sum, trip) => sum + trip.freight, 0))
-const totalExpenses = computed(() => trips.reduce((sum, trip) => sum + tripExpenses(trip), 0))
+const activeTrips = computed(() => trips.value.filter((trip) => ['Programado', 'En transito', 'Pendiente de retorno', 'En retorno'].includes(trip.status)).length)
+const totalFreight = computed(() => freightRows.value.filter(r => r.status !== 'Cancelado').reduce((sum, row) => sum + freightAmount(row), 0))
+const totalExpenses = computed(() => trips.value.reduce((sum, trip) => sum + tripExpenses(trip), 0) + records.combustible.filter(f => !f.trip_id).reduce((sum, f) => sum + Number(f.amount ?? Number(f.liters) * Number(f.price)), 0) + records.mantenimiento.reduce((sum, m) => sum + Number(m.cost), 0))
 const netProfit = computed(() => totalFreight.value - totalExpenses.value)
 const margin = computed(() => {
   if (!totalFreight.value) return 0
   return Math.round((netProfit.value / totalFreight.value) * 100)
 })
-const totalLiters = computed(() => fuelRecords.reduce((sum, item) => sum + item.liters, 0))
+const totalLiters = computed(() => fuelRecords.value.reduce((sum, item) => sum + item.liters, 0))
 
 function fleetProgress(count) {
-  if (!trucks.length) return 0
-  return count / trucks.length
+  if (!trucks.value.length) return 0
+  return count / trucks.value.length
 }
 
 const fleetState = computed(() => [
   {
     label: 'Disponibles',
-    count: trucks.filter((truck) => truck.status === 'Disponible').length,
+    count: trucks.value.filter((truck) => truck.status === 'Disponible').length,
     color: 'primary',
     tone: 'primary',
   },
   {
     label: 'En Transito',
-    count: trucks.filter((truck) => truck.status === 'En transito').length,
+    count: trucks.value.filter((truck) => truck.status === 'En transito').length,
     color: 'primary',
     tone: 'primary',
   },
   {
     label: 'En Mantenimiento',
-    count: trucks.filter((truck) => truck.status === 'Mantenimiento').length,
+    count: trucks.value.filter((truck) => truck.status === 'Mantenimiento').length,
     color: 'amber',
     tone: 'warning',
   },

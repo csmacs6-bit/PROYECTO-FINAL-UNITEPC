@@ -285,13 +285,13 @@
   "viajes": [
     {
       "name": "description",
-      "label": "Descripción",
+      "label": "Descripci\u00f3n de la carga que llevar\u00e1",
       "type": "text",
       "required": true
     },
     {
       "name": "client_id",
-      "label": "Cliente",
+      "label": "Empresa",
       "type": "relation",
       "required": true,
       "resource": "clientes",
@@ -301,7 +301,7 @@
       "name": "cargo_id",
       "label": "Carga",
       "type": "relation",
-      "required": true,
+      "required": false,
       "resource": "cargas",
       "display": "description"
     },
@@ -341,7 +341,7 @@
     },
     {
       "name": "arrivalDate",
-      "label": "Fecha de llegada",
+      "label": "Fecha de entrega de ida",
       "type": "date",
       "required": false,
       "after": "date"
@@ -354,6 +354,13 @@
       "min": 0
     },
     {
+      "name": "remissionNumber",
+      "label": "Número de remisión COBOCE R.L.",
+      "type": "text",
+      "required": false,
+      "unique": true
+    },
+    {
       "name": "status",
       "label": "Estado",
       "type": "select",
@@ -361,10 +368,43 @@
       "options": [
         "Programado",
         "En transito",
+        "Pendiente de retorno",
+        "En retorno",
         "Completado",
         "Cancelado"
       ],
       "default": "Programado"
+    },
+    {
+      "name": "fuel",
+      "label": "Disel: importe entregado o gastado (Bs)",
+      "type": "number",
+      "required": false,
+      "min": 0,
+      "default": 0,
+      "section": "Gastos del viaje"
+    },
+    {
+      "name": "food",
+      "label": "Viaticos (Bs)",
+      "type": "number",
+      "required": false,
+      "min": 0,
+      "default": 0
+    },
+    {
+      "name": "others",
+      "label": "Otros gastos del chofer (Bs)",
+      "type": "number",
+      "required": false,
+      "min": 0,
+      "default": 0
+    },
+    {
+      "name": "expenseNotes",
+      "label": "Detalle de los gastos",
+      "type": "textarea",
+      "required": false
     }
   ],
   "combustible": [

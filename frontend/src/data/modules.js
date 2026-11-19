@@ -12,6 +12,8 @@ import {
   users,
 } from './mock'
 
+import { DIESEL_PRICE } from '../services/fuel'
+
 export function createModules(data = {}) {
   const { trucks = [], drivers = [], clients = [], cargo = [], trips = [], fuelRecords = [], maintenance = [], users = [] } = data
   return {
@@ -31,13 +33,22 @@ export function createModules(data = {}) {
         title: trip.description,
         subtitle: `${trip.origin} -> ${trip.destination}`,
         status: trip.status,
+        hasReturn: !!trip.return_cargo_id,
+        returnedAt: trip.returnedAt,
         meta: [
           ['Salida', trip.date],
           ['Llegada', trip.arrivalDate || 'Pendiente'],
-          ['Carga', trip.cargo],
           ['Camion', trip.truck],
           ['Conductor', trip.driver],
-          ['Cliente', trip.client],
+          ['Empresa', trip.client],
+          ['Diésel', money(trip.fuel)],
+          ['Viáticos', money(trip.food)],
+          ['Otros gastos', money(trip.others)],
+          ['Detalle de gastos', trip.expenseNotes || 'Sin detalle'],
+          ['Remisión', trip.remissionNumber || 'Sin registrar'],
+          ['Retorno', trip.returnCargo ? `${trip.returnCargo.description}: ${trip.returnCargo.origin} → ${trip.returnCargo.destination}` : trip.returnedAt ? 'Volvió sin carga' : 'Pendiente'],
+          ['Flete retorno', money(trip.returnCargo?.freight)],
+          ['Regreso a Cochabamba', trip.returnedAt || 'Pendiente'],
         ],
         finance: [
           ['Flete', money(trip.freight), 'primary'],
@@ -91,8 +102,7 @@ export function createModules(data = {}) {
     },
     cargas: {
       title: 'Cargas',
-      subtitle: 'Listado visual de cargas programadas y entregadas.',
-      action: 'Nueva Carga',
+      subtitle: 'Consulta de cargas y estados actualizados desde los viajes.',
       icon: 'inventory_2',
       table: {
         columns: ['Descripcion', 'Ruta', 'Peso', 'Flete', 'Estado', 'Fechas'],
@@ -108,24 +118,23 @@ export function createModules(data = {}) {
     },
     combustible: {
       title: 'Combustible',
-      subtitle: 'Registros de carga de combustible y costos.',
-      action: 'Registrar Carga',
+      subtitle: `El diésel del viaje se calcula a ${money(DIESEL_PRICE)} por litro. Registra o corrige el importe desde el viaje.`,
+      readOnly: true,
       icon: 'local_gas_station',
       kpis: [
-        { label: 'Total Litros', value: `${fuelRecords.reduce((sum, item) => sum + item.liters, 0)} L`, icon: 'local_gas_station' },
-        { label: 'Costo Total', value: money(fuelRecords.reduce((sum, item) => sum + item.liters * item.price, 0)), icon: 'payments' },
-        { label: 'Precio Promedio', value: money(0), icon: 'speed' },
+        { label: 'Total Litros', value: `${fuelRecords.reduce((sum, item) => sum + item.liters, 0).toLocaleString('es-BO', { maximumFractionDigits: 2 })} L`, icon: 'local_gas_station' },
+        { label: 'Costo Total', value: money(fuelRecords.reduce((sum, item) => sum + Number(item.amount ?? item.liters * item.price), 0)), icon: 'payments' },
+        { label: 'Precio Promedio', value: money(fuelRecords.reduce((sum, item) => sum + item.liters, 0) ? fuelRecords.reduce((sum, item) => sum + item.liters * item.price, 0) / fuelRecords.reduce((sum, item) => sum + item.liters, 0) : 0), icon: 'speed' },
       ],
       table: {
-        columns: ['Fecha', 'Camion', 'Litros', 'Precio/L', 'Total', 'Odometro', 'Ubicacion'],
+        columns: ['Fecha', 'Camion', 'Litros', 'Precio/L', 'Total', 'Ubicacion'],
         rows: fuelRecords.map((item) => [
           item.date,
           item.truck,
-          `${item.liters} L`,
-          money(item.price),
-          money(item.liters * item.price),
-          item.odometer,
-          item.location,
+          item.price > 0 ? `${item.liters.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L` : 'Sin registrar',
+          item.price ? money(item.price) : 'Sin registrar',
+          money(item.amount ?? item.liters * item.price),
+          item.location || 'Registrado desde el viaje',
         ]),
       },
     },

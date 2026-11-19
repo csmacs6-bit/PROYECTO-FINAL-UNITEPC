@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "quasar dev",
-    "build": "quasar build"
+    "build": "quasar build",
+    "test:analytics": "node scripts/test-analytics.mjs",
+    "test:components": "node scripts/test-components.mjs"
   },
   "workspaces": ["frontend"],
   "devDependencies": {

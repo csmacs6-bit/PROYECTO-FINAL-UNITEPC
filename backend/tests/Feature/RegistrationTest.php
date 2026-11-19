@@ -43,6 +43,34 @@ class RegistrationTest extends TestCase
             $this->getJson('/api/'.$module)->assertOk()->assertJsonFragment(['id' => $id]);
         }
         $trip = $fixtures['viajes'];
+        $expenses = ['fuel' => 750.50, 'food' => 200, 'others' => 35, 'expenseNotes' => 'Peaje y alimentación'];
+        $newTrip = $this->postJson('/api/viajes', [...$trip, ...$expenses])->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('viajes', ['id' => $newTrip, ...$expenses]);
+        $this->assertDatabaseHas('combustible', ['initial_trip_id' => $newTrip, 'trip_id' => $newTrip, 'amount' => 750.50, 'truck_id' => 1, 'date' => $trip['date'], 'price' => 17.95, 'liters' => 41.81]);
+        $fuelId = DB::table('combustible')->where('initial_trip_id', $newTrip)->value('id');
+        $this->putJson('/api/combustible/'.$fuelId, $fixtures['combustible'])->assertUnprocessable();
+        $this->deleteJson('/api/combustible/'.$fuelId)->assertUnprocessable();
+        $this->putJson('/api/viajes/'.$newTrip, [...$trip, ...$expenses, 'fuel' => 800])->assertOk();
+        $this->assertEquals(1, DB::table('combustible')->where('initial_trip_id', $newTrip)->count());
+        $this->assertDatabaseHas('combustible', ['id' => $fuelId, 'amount' => 800, 'price' => 17.95, 'liters' => 44.57]);
+        $this->putJson('/api/viajes/'.$newTrip, $trip)->assertOk();
+        $this->assertDatabaseHas('viajes', ['id' => $newTrip, 'fuel' => 800, 'food' => 200]);
+        foreach (['fuel', 'food', 'others'] as $field) {
+            $this->postJson('/api/viajes', [...$trip, $field => -1])->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $this->assertDatabaseCount('viajes', 2);
+        $simpleTrip = $trip;
+        unset($simpleTrip['cargo_id']);
+        $simpleTrip['description'] = 'Cemento en bolsas';
+        $simpleId = $this->postJson('/api/viajes', $simpleTrip)->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('viajes', ['id' => $simpleId, 'description' => 'Cemento en bolsas']);
+        $this->putJson('/api/viajes/'.$simpleId, [...$simpleTrip, 'description' => 'Cemento a granel'])->assertOk();
+        $simpleCargoId = DB::table('viajes')->where('id', $simpleId)->value('cargo_id');
+        $this->deleteJson('/api/viajes/'.$simpleId)->assertNoContent();
+        $this->deleteJson('/api/cargas/'.$simpleCargoId)->assertNoContent();
+        $this->putJson('/api/viajes/'.$newTrip, [...$trip, 'fuel' => 0])->assertOk();
+        $this->assertDatabaseMissing('combustible', ['initial_trip_id' => $newTrip]);
+        $this->deleteJson('/api/viajes/'.$newTrip)->assertNoContent();
         $this->postJson('/api/viajes', [...$trip, 'arrivalDate' => '2026-10-01'])->assertUnprocessable()->assertJsonValidationErrors('arrivalDate');
         $this->postJson('/api/viajes', [...$trip, 'freight' => -1])->assertUnprocessable()->assertJsonValidationErrors('freight');
         $this->putJson('/api/viajes/1', [...$trip, 'status' => 'Completado'])->assertUnprocessable()->assertJsonValidationErrors('arrivalDate');

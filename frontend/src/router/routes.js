@@ -65,13 +65,19 @@ const routes = [
       {
         path: 'cargas',
         name: 'cargas',
-        component: () => import('pages/CargasPage.vue'),
+        redirect: '/viajes',
         meta: { requiresAuth: true },
       },
       {
         path: 'fletes',
         name: 'fletes',
         component: () => import('pages/FletesPage.vue'),
+        meta: { requiresAuth: true },
+      },
+      {
+        path: 'remisiones',
+        name: 'remisiones',
+        component: () => import('pages/RemisionesPage.vue'),
         meta: { requiresAuth: true },
       },
       {

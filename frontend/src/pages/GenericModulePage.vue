@@ -8,7 +8,7 @@
       </div>
 
       <q-btn
-        v-if="module.action && !isDriver"
+        v-if="module.action && !isDriver && !module.readOnly"
         unelevated
         no-caps
         color="primary"
@@ -24,7 +24,8 @@
       {{ loadError }}
       <template #action><q-btn flat label="Reintentar" @click="load" /></template>
     </q-banner>
-    <registration-dialog v-if="module.action || module.map" v-model="registrationOpen" :module-key="resourceKey" :title="editingRecord ? 'Editar registro' : module.action" :record="editingRecord" />
+    <registration-dialog v-if="module.action || module.map || editingRecord" v-model="registrationOpen" :module-key="resourceKey" :title="editingRecord ? 'Editar registro' : module.action" :record="editingRecord" />
+    <return-cargo-dialog v-model="returnOpen" :trip="returnTrip" :mode="returnMode" />
 
     <q-banner v-if="module.alert" rounded class="alert-banner">
       <q-icon name="warning" />
@@ -84,7 +85,7 @@
             <p>{{ item.subtitle }}</p>
           </div>
 
-          <div v-if="!isDriver" class="actions">
+          <div v-if="!isDriver && !module.readOnly" class="actions">
             <q-btn flat round dense icon="edit" aria-label="Editar registro" :disable="loading || deleting" @click="openEdit(item.id)" />
             <q-btn flat round dense icon="delete" class="delete-btn" aria-label="Eliminar registro" :disable="loading || deleting" @click="confirmDelete(item.id)" />
           </div>
@@ -103,18 +104,15 @@
             <strong>{{ entry[1] }}</strong>
           </div>
         </div>
-        <q-btn
-          v-if="key === 'viajes' && !isDriver && ['Programado', 'En transito'].includes(item.status)"
-          outline
-          dense
-          no-caps
-          color="positive"
-          icon="check_circle"
-          label="Completar viaje"
-          :loading="completingId === item.id"
-          :disable="loading || deleting || completingId !== null"
-          @click="completeTrip(item.id)"
-        />
+        <template v-if="key === 'viajes' && !isDriver">
+          <q-btn v-if="['Programado', 'En transito'].includes(item.status)" color="primary" no-caps size="lg" icon="check_circle" label="Entregué la carga de ida" :disable="loading || deleting" @click="openReturn(item.id, 'delivery')" />
+          <template v-else-if="['Pendiente de retorno', 'Completado'].includes(item.status) && !item.returnedAt && !item.hasReturn">
+            <p class="text-grey-8 q-mb-none">La ida ya está entregada. Cuando vuelva el camión, elige una opción:</p>
+            <q-btn color="primary" no-caps size="lg" icon="keyboard_return" label="Registrar retorno" :disable="loading || deleting" @click="openReturn(item.id, 'return')" />
+            <q-btn outline color="primary" no-caps size="lg" label="Volví sin carga" :disable="loading || deleting" @click="openReturn(item.id, 'empty')" />
+          </template>
+          <q-btn v-else-if="item.status === 'En retorno' && item.hasReturn" color="primary" no-caps size="lg" label="Ya volví a Cochabamba" :disable="loading || deleting" @click="openReturn(item.id, 'close')" />
+        </template>
       </article>
 
       <div v-if="!module.cards.length" class="empty-state">
@@ -130,7 +128,7 @@
           <thead>
             <tr>
               <th v-for="column in module.table.columns" :key="column">{{ column }}</th>
-              <th v-if="!isDriver">Acciones</th>
+              <th v-if="!isDriver && !module.readOnly">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -142,7 +140,7 @@
                 />
                 <span v-else>{{ cell }}</span>
               </td>
-              <td v-if="!isDriver" class="table-actions">
+              <td v-if="!isDriver && !module.readOnly" class="table-actions">
                 <q-btn flat round dense icon="edit" aria-label="Editar registro" :disable="loading || deleting" @click="openEdit(tableIds[rowIndex])" />
                 <q-btn flat round dense icon="delete" class="delete-btn" aria-label="Eliminar registro" :disable="loading || deleting" @click="confirmDelete(tableIds[rowIndex])" />
               </td>
@@ -167,7 +165,9 @@ import KpiCard from 'components/KpiCard.vue'
 import StatusBadge from 'components/StatusBadge.vue'
 import { createModules } from 'src/data/modules'
 import RegistrationDialog from 'components/RegistrationDialog.vue'
-import { loadRecords, moduleData, records, deleteRecord, updateRecord, schema } from 'src/services/registrations'
+import ReturnCargoDialog from 'components/ReturnCargoDialog.vue'
+import { tripRows } from 'src/services/analytics'
+import { loadRecords, moduleData, records, deleteRecord } from 'src/services/registrations'
 import { getSession } from 'src/services/auth'
 
 const props = defineProps({
@@ -182,13 +182,13 @@ const session = getSession()
 const key = computed(() => props.moduleKey || route.meta.moduleKey || 'viajes')
 const filters = reactive({})
 const module = computed(() => {
-  const result = createModules(moduleData())[key.value]
+  const result = createModules({ ...moduleData(), trips: tripRows.value })[key.value]
   if (result.filters) result.cards = result.cards.filter(item => result.filters.every(filter => {
     const value = String(filters[filter] || '').trim().toLocaleLowerCase()
     if (!value) return true
     if (filter === 'Buscar viaje') return [item.title, item.subtitle, item.id].join(' ').toLocaleLowerCase().includes(value)
     if (filter === 'Estado') return item.status.toLocaleLowerCase().includes(value)
-    const label = filter === 'Mes' ? 'Fecha' : filter
+    const label = filter === 'Mes' ? 'Salida' : filter
     const content = String(item.meta.find(entry => entry[0] === label)?.[1] || '')
     return content.toLocaleLowerCase().includes(value)
   }))
@@ -197,27 +197,14 @@ const module = computed(() => {
 const tableIds = computed(() => (records[key.value] || []).map(row => row.id))
 const editingRecord = ref(null)
 const deleting = ref(false)
-const completingId = ref(null)
 const $q = useQuasar()
-async function completeTrip(id) {
-  if (completingId.value !== null) return
-  const trip = records.viajes.find(row => row.id === id)
-  if (!trip || !['Programado', 'En transito'].includes(trip.status)) return
-  if (!trip.arrivalDate) {
-    openEdit(id)
-    $q.notify({ type: 'info', message: 'Registra la fecha de llegada y selecciona Completado para finalizar el viaje.' })
-    return
-  }
-  completingId.value = id
-  try {
-    const payload = Object.fromEntries(schema.viajes.map(field => [field.name, trip[field.name] ?? null]))
-    await updateRecord('viajes', id, { ...payload, status: 'Completado' })
-    $q.notify({ type: 'positive', message: 'Viaje completado correctamente.' })
-  } catch (error) {
-    $q.notify({ type: 'negative', message: error.message })
-  } finally {
-    completingId.value = null
-  }
+const returnOpen = ref(false)
+const returnTrip = ref(null)
+const returnMode = ref('delivery')
+function openReturn(id, mode) {
+  returnTrip.value = records.viajes.find(t => t.id === id)
+  returnMode.value = mode
+  returnOpen.value = true
 }
 const resourceKey = computed(() => key.value === 'gps' ? 'camiones' : key.value)
 function openCreate() {

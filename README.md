@@ -11,7 +11,7 @@ Para instalar las dependencias: `npm install`. También puedes iniciar desde `fr
 
 La primera etapa de registros con Laravel está implementada. Consulta [REGISTROS.md](REGISTROS.md) para iniciar el backend y el frontend, crear el administrador y configurar la base de datos.
 
-Para la configuración actual con Apache y MySQL de XAMPP, sigue [XAMPP.md](XAMPP.md).
+`quasar dev` prepara MySQL y Laravel automáticamente; Apache no es necesario para el desarrollo. Consulta [XAMPP.md](XAMPP.md) para la instalación inicial y el alias opcional de Apache.
 # Sistema de Gestión para Empresa de Transporte de Carga Pesada
 
 ## Descripción del proyecto

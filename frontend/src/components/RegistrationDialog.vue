@@ -10,6 +10,7 @@
         <q-card-section class="q-gutter-md" style="max-height: 65vh; overflow-y: auto">
           <q-banner v-if="message" rounded class="bg-red-1 text-negative" role="alert">{{ message }}</q-banner>
           <template v-for="field in fields" :key="field.name">
+            <div v-if="field.section" class="text-subtitle1 text-weight-bold q-pt-md">{{ field.section }}</div>
             <q-select
               v-if="['select', 'relation'].includes(field.type)"
               v-model="form[field.name]" outlined :label="field.label + (field.required && !(record && field.type === 'password') ? ' *' : '')"
@@ -29,6 +30,11 @@
               @update:model-value="clearError(field.name)"
             />
           </template>
+          <q-banner v-if="moduleKey === 'viajes'" rounded class="bg-blue-1 text-primary">
+            Total entregado o gastado: <strong>{{ money(expenseTotal) }}</strong>
+            <div>Diésel: {{ dieselLiters(form.fuel).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} L · {{ money(DIESEL_PRICE) }} por litro.</div>
+            <div class="text-caption">El diésel se registra automáticamente en Combustible. Deja en cero los importes que no correspondan.</div>
+          </q-banner>
           <q-input v-if="moduleKey === 'usuarios'" v-model="form.password_confirmation" outlined type="password" label="Confirmar contraseña" :disable="saving" :rules="[value => (record && !form.password) || value === form.password || 'Las contraseñas no coinciden.']" />
         </q-card-section>
         <q-card-actions align="right" class="q-pa-md">
@@ -44,13 +50,16 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { schema, records, createRecord, updateRecord } from 'src/services/registrations'
+import { money } from 'src/data/mock'
+import { DIESEL_PRICE, dieselLiters } from 'src/services/fuel'
 
 const props = defineProps({ modelValue: Boolean, moduleKey: { type: String, required: true }, title: { type: String, default: 'Nuevo registro' }, record: { type: Object, default: null } })
 const emit = defineEmits(['update:modelValue'])
 const $q = useQuasar()
 const visible = computed({ get: () => props.modelValue, set: (value) => emit('update:modelValue', value) })
-const fields = computed(() => schema[props.moduleKey] || [])
+const fields = computed(() => (schema[props.moduleKey] || []).filter(field => props.moduleKey !== 'viajes' || !['remissionNumber', 'cargo_id'].includes(field.name)).map(field => props.moduleKey === 'cargas' && props.record && records.viajes.some(trip => trip.return_cargo_id === props.record.id) && ['weight', 'departureDate'].includes(field.name) ? { ...field, required: false } : field))
 const form = reactive({})
+const expenseTotal = computed(() => ['fuel', 'food', 'others'].reduce((sum, name) => sum + (Number(form[name]) || 0), 0))
 const errors = ref({})
 const message = ref('')
 const saving = ref(false)
@@ -65,27 +74,14 @@ watch(() => props.modelValue, (open) => {
 })
 
 function options(field) {
-  if (field.type === 'select') return field.options
+  if (field.type === 'select') {
+    if (props.moduleKey === 'viajes' && field.name === 'status') return field.options.filter(option => !['Pendiente de retorno', 'En retorno', 'Completado'].includes(option) || props.record?.status === option)
+    return field.options
+  }
   let rows = records[field.resource]
   if (props.moduleKey === 'viajes' && field.name === 'cargo_id' && form.client_id) rows = rows.filter((row) => row.client_id === form.client_id)
   return rows.map((row) => ({ label: row[field.display], value: row.id }))
 }
-
-watch(() => form.client_id, () => {
-  if (props.moduleKey === 'viajes' && form.cargo_id && !records.cargas.some(row => row.id === form.cargo_id && row.client_id === form.client_id)) form.cargo_id = null
-})
-
-watch(() => form.cargo_id, (id) => {
-  if (props.moduleKey !== 'viajes' || !id || props.record) return
-  const cargo = records.cargas.find(row => row.id === id)
-  if (!cargo) return
-  form.client_id = cargo.client_id
-  form.origin = cargo.origin
-  form.destination = cargo.destination
-  form.date = cargo.departureDate
-  form.arrivalDate = cargo.arrivalDate || ''
-  form.freight = cargo.freight
-})
 
 function rules(field) {
   return [(value) => {

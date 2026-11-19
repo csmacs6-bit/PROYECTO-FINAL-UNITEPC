@@ -1,10 +1,29 @@
-# Iniciar con XAMPP
+# Iniciar con quasar dev
 
-El backend utiliza Apache y MySQL/MariaDB de XAMPP. En este equipo MySQL utiliza el puerto **3303**. El frontend Quasar utiliza Node.js.
+El inicio habitual, desde la carpeta principal o desde `frontend`, es:
+
+```powershell
+quasar dev
+```
+
+Quasar comprueba MySQL y, si está apagado, inicia el MySQL existente de XAMPP.
+En este equipo utiliza el puerto **3303**. También inicia automáticamente un
+servidor local de Laravel en un puerto libre y conecta `/api` con él. No hace
+falta iniciar Apache ni ejecutar `php artisan serve` por separado.
+
+La dirección habitual es `http://127.0.0.1:9000/`. Si el puerto está ocupado,
+Quasar muestra el siguiente disponible. Mantén abierta la terminal mientras
+uses el sistema; `Ctrl+C` detiene Quasar y su Laravel. MySQL se conserva abierto.
+
+Se necesitan Node.js, PHP, las dependencias instaladas y `backend/.env`
+configurado. La ruta de XAMPP es `C:\xampp`; puede cambiarse mediante
+`XAMPP_HOME`, y el ejecutable de PHP mediante `PHP_BINARY`.
+
+## Apache opcional
 
 La configuración de Apache apunta a `backend/public` mediante un alias local, por lo que puedes conservar el proyecto en el escritorio. El instalador conserva los otros ajustes de Apache y verifica su sintaxis.
 
-## Primera vez
+## Instalación inicial con Apache (opcional)
 
 1. La configuración de Apache se instala desde la carpeta principal con `powershell -ExecutionPolicy Bypass -File scripts/install-xampp.ps1`. Si ya fue instalada, no necesitas repetirlo. Si falta permiso de escritura en XAMPP, ejecuta este comando desde una terminal como administrador.
 2. Abre el panel de XAMPP y pulsa **Start** en **Apache** y **MySQL**. Si Apache ya estaba iniciado durante la configuración, pulsa **Stop** y luego **Start**.
@@ -25,14 +44,16 @@ php artisan transport:admin
 ```powershell
 cd frontend
 npm install
-npm run dev
+quasar dev
 ```
 
 Abre la dirección que muestra Quasar e inicia sesión. Reinicia Quasar si ya estaba ejecutándose cuando se cambió la configuración.
 
 ## En las siguientes sesiones
 
-Inicia **Apache** y **MySQL** en XAMPP y ejecuta `npm run dev` desde la carpeta frontend. No hace falta `php artisan serve`.
+Ejecuta `quasar dev` desde la carpeta principal o `frontend`. MySQL y Laravel se
+preparan automáticamente. Apache solo es necesario si quieres usar también el
+alias opcional `http://localhost/transportes`.
 
 ## Verificar
 
