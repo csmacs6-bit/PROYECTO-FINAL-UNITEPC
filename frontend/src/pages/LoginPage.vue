@@ -68,7 +68,7 @@
           </q-card-section>
         </q-card>
 
-        <p class="register-link">
+        <p v-if="publicRegistration" class="register-link">
           <router-link to="/register">Registrate ahora</router-link>
         </p>
       </div>
@@ -77,10 +77,16 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthBrandPanel from 'components/AuthBrandPanel.vue'
 import { login } from 'src/services/auth'
+import { api } from 'src/services/api'
+
+const publicRegistration = ref(false)
+onMounted(async () => {
+  try { publicRegistration.value = (await api('/auth/options')).publicRegistration === true } catch { /* Keep login usable if options are unavailable. */ }
+})
 
 const router = useRouter()
 const route = useRoute()

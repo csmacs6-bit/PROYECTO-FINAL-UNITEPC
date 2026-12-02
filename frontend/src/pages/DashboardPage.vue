@@ -7,6 +7,7 @@
         <p>Panel de control</p>
         <h1>Transportes Merida</h1>
         <span>{{ todayLabel }}</span>
+        <q-btn v-if="session?.role === 'Administrador'" class="q-mt-md" unelevated no-caps color="primary" icon="manage_accounts" label="Administrar usuarios" to="/usuarios" />
 
         <div class="hero-metrics">
           <article>
@@ -153,6 +154,8 @@
 </template>
 
 <script setup>
+import { getSession } from 'src/services/auth'
+const session = getSession()
 import { computed } from 'vue'
 import KpiCard from 'components/KpiCard.vue'
 import StatusBadge from 'components/StatusBadge.vue'
@@ -229,7 +232,6 @@ const fleetState = computed(() => [
   border-radius: 16px;
   background:
     linear-gradient(115deg, rgba(15, 23, 42, .94), rgba(30, 58, 138, .82), rgba(30, 41, 59, .32)),
-    url('/img/truck.jpg') center / cover no-repeat,
     url('/img/truck-hero.png') center / cover no-repeat;
 }
 
@@ -301,7 +303,6 @@ const fleetState = computed(() => [
   border-radius: 12px;
   box-shadow: 0 0 0 1px rgba(255,255,255,.2);
   background:
-    url('/img/truck.jpg') center / cover no-repeat,
     url('/img/truck-hero.png') center / cover no-repeat;
 }
 
@@ -362,7 +363,6 @@ h2 {
   height: 36px;
   border-radius: 8px;
   background:
-    url('/img/truck.jpg') center / cover no-repeat,
     url('/img/truck-hero.png') center / cover no-repeat;
 }
 
@@ -458,7 +458,6 @@ h2 {
   border-radius: 10px;
   background:
     linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.3)),
-    url('/img/truck.jpg') center / cover no-repeat,
     url('/img/truck-hero.png') center / cover no-repeat;
   opacity: .7;
 }

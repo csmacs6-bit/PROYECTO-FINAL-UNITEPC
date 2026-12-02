@@ -25,12 +25,10 @@
       "type": "select",
       "required": true,
       "options": [
-        "Usuario",
         "Administrador",
-        "Operador",
         "Chofer"
       ],
-      "default": "Usuario"
+      "default": "Administrador"
     },
     {
       "name": "status",
@@ -43,6 +41,15 @@
         "Inactivo"
       ],
       "default": "Activo"
+    },
+    {
+      "name": "driver_id",
+      "label": "Conductor vinculado (para cuenta de chofer)",
+      "type": "relation",
+      "required": false,
+      "resource": "conductores",
+      "display": "name",
+      "unique": true
     }
   ],
   "camiones": [
@@ -285,7 +292,7 @@
   "viajes": [
     {
       "name": "description",
-      "label": "Descripci\u00f3n de la carga que llevar\u00e1",
+      "label": "Descripción de la carga que llevará",
       "type": "text",
       "required": true
     },

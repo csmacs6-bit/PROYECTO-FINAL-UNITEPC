@@ -13,7 +13,7 @@
         />
 
         <h2 class="page-title">Crear cuenta</h2>
-        <p class="page-subtitle">Completa tus datos y selecciona el rol para acceder luego desde login.</p>
+        <p class="page-subtitle">Crea tu cuenta de chofer. El administrador debe vincularla a tu conductor para mostrar tus viajes.</p>
 
         <q-card flat class="auth-card">
           <q-card-section class="q-pa-none">
@@ -53,7 +53,7 @@
                 :options="roleOptions"
                 class="tm-input"
                 :error="submitted && !form.role"
-                error-message="Selecciona usuario o chofer."
+                error-message="Selecciona el rol de chofer."
               >
                 <template #prepend>
                   <q-icon name="admin_panel_settings" />
@@ -148,13 +148,12 @@ const errorMessage = ref('')
 const form = reactive({
   fullName: '',
   username: '',
-  role: null,
+  role: 'Chofer',
   password: '',
   passwordConfirm: '',
 })
 
 const roleOptions = [
-  'Usuario',
   'Chofer',
 ]
 

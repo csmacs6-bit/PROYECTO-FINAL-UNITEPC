@@ -24,7 +24,13 @@
       {{ loadError }}
       <template #action><q-btn flat label="Reintentar" @click="load" /></template>
     </q-banner>
-    <registration-dialog v-if="module.action || module.map || editingRecord" v-model="registrationOpen" :module-key="resourceKey" :title="editingRecord ? 'Editar registro' : module.action" :record="editingRecord" />
+    <registration-dialog v-if="module.action || module.map || editingRecord" v-model="registrationOpen" :module-key="resourceKey" :title="editingRecord ? (key === 'usuarios' ? 'Editar usuario y acceso' : 'Editar registro') : module.action" :record="editingRecord" />
+    <q-banner v-if="key === 'usuarios'" rounded class="bg-blue-1 text-primary">
+      <template #avatar><q-icon name="manage_accounts" /></template>
+      Usa Editar acceso para cambiar el nombre, usuario de inicio de sesión, rol o estado de una cuenta.
+      Puedes establecer una nueva contraseña; déjala vacía para conservar la actual.
+      Una cuenta inactiva no puede acceder al sistema.
+    </q-banner>
     <return-cargo-dialog v-model="returnOpen" :trip="returnTrip" :mode="returnMode" />
 
     <q-banner v-if="module.alert" rounded class="alert-banner">
@@ -86,7 +92,7 @@
           </div>
 
           <div v-if="!isDriver && !module.readOnly" class="actions">
-            <q-btn flat round dense icon="edit" aria-label="Editar registro" :disable="loading || deleting" @click="openEdit(item.id)" />
+            <q-btn v-if="key !== 'usuarios'" flat round dense icon="edit" aria-label="Editar registro" :disable="loading || deleting" @click="openEdit(item.id)" />
             <q-btn flat round dense icon="delete" class="delete-btn" aria-label="Eliminar registro" :disable="loading || deleting" @click="confirmDelete(item.id)" />
           </div>
         </div>
@@ -97,6 +103,8 @@
             <dd>{{ meta[1] }}</dd>
           </div>
         </dl>
+
+        <q-btn v-if="key === 'usuarios' && !isDriver" outline no-caps color="primary" icon="manage_accounts" label="Editar acceso" :aria-label="`Editar acceso de ${item.title}`" :disable="loading || deleting" @click="openEdit(item.id)" />
 
         <div v-if="item.finance" class="finance-row">
           <div v-for="entry in item.finance" :key="entry[0]" :class="entry[2]">
@@ -247,8 +255,12 @@ watch(key, () => { registrationOpen.value = false; editingRecord.value = null; f
 <style scoped>
 .module-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 18px;
 }
+
+.module-page > * { min-width: 0; }
 
 .module-header {
   display: flex;

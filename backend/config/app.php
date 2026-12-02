@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'public_registration' => env('PUBLIC_REGISTRATION', false),
 
     /*
     |--------------------------------------------------------------------------

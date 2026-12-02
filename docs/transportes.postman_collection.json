@@ -1,0 +1,1163 @@
+{
+  "info": {
+    "name": "Transportes - entrega final",
+    "description": "Use una base de demostracion. Complete username y password localmente. Las solicitudes de escritura modifican registros; no ejecute la coleccion completa sobre produccion.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000/api"
+    },
+    {
+      "key": "username",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "clientes_id",
+      "value": ""
+    },
+    {
+      "key": "camiones_id",
+      "value": ""
+    },
+    {
+      "key": "conductores_id",
+      "value": ""
+    },
+    {
+      "key": "usuarios_id",
+      "value": ""
+    },
+    {
+      "key": "cargas_id",
+      "value": ""
+    },
+    {
+      "key": "viajes_id",
+      "value": ""
+    },
+    {
+      "key": "combustible_id",
+      "value": ""
+    },
+    {
+      "key": "mantenimiento_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Autenticacion",
+      "item": [
+        {
+          "name": "Iniciar sesion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/login",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login correcto', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Opciones de registro publico",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/options",
+            "description": ""
+          }
+        },
+        {
+          "name": "Cerrar sesion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/logout",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "clientes",
+      "item": [
+        {
+          "name": "Listar clientes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/clientes",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear clientes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/clientes",
+            "description": "Campos: name (obligatorio), nit (obligatorio), phone (obligatorio), email, address (obligatorio), contact (obligatorio)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"COBOCE R.L. prueba API\",\n  \"nit\": \"DEMO-NIT-API\",\n  \"phone\": \"70000000\",\n  \"email\": \"demo@example.com\",\n  \"address\": \"Cochabamba\",\n  \"contact\": \"Contacto de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('clientes_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar clientes",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/clientes/{{clientes_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"COBOCE R.L. prueba API\",\n  \"nit\": \"DEMO-NIT-API\",\n  \"phone\": \"70000000\",\n  \"email\": \"demo@example.com\",\n  \"address\": \"Cochabamba\",\n  \"contact\": \"Contacto de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar clientes",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/clientes/{{clientes_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "camiones",
+      "item": [
+        {
+          "name": "Listar camiones",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/camiones",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear camiones",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/camiones",
+            "description": "Campos: plate (obligatorio), brand (obligatorio), model (obligatorio), year (obligatorio), vehicleType (obligatorio), capacity (obligatorio), gps, status (obligatorio)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plate\": \"DEMO-API-001\",\n  \"brand\": \"Volvo\",\n  \"model\": \"FH\",\n  \"year\": 2020,\n  \"vehicleType\": \"Tractocamion\",\n  \"capacity\": 30,\n  \"status\": \"Disponible\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('camiones_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar camiones",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/camiones/{{camiones_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plate\": \"DEMO-API-001\",\n  \"brand\": \"Volvo\",\n  \"model\": \"FH\",\n  \"year\": 2020,\n  \"vehicleType\": \"Tractocamion\",\n  \"capacity\": 30,\n  \"status\": \"Disponible\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar camiones",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/camiones/{{camiones_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "conductores",
+      "item": [
+        {
+          "name": "Listar conductores",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conductores",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear conductores",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conductores",
+            "description": "Campos: name (obligatorio), identity (obligatorio), license (obligatorio), category (obligatorio), expiresAt (obligatorio), phone (obligatorio), truck_id, status (obligatorio)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Conductor API\",\n  \"identity\": \"DEMO-CI-API\",\n  \"license\": \"DEMO-LIC-API\",\n  \"category\": \"C\",\n  \"expiresAt\": \"2028-12-31\",\n  \"phone\": \"70000000\",\n  \"truck_id\": \"{{camiones_id}}\",\n  \"status\": \"Activo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('conductores_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar conductores",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conductores/{{conductores_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Conductor API\",\n  \"identity\": \"DEMO-CI-API\",\n  \"license\": \"DEMO-LIC-API\",\n  \"category\": \"C\",\n  \"expiresAt\": \"2028-12-31\",\n  \"phone\": \"70000000\",\n  \"truck_id\": \"{{camiones_id}}\",\n  \"status\": \"Activo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar conductores",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/conductores/{{conductores_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "usuarios",
+      "item": [
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear usuarios",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios",
+            "description": "Campos: fullName (obligatorio), username (obligatorio), password (obligatorio), role (obligatorio), status (obligatorio), driver_id",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Cuenta de prueba\",\n  \"username\": \"prueba.final\",\n  \"password\": \"{{password}}\",\n  \"password_confirmation\": \"{{password}}\",\n  \"role\": \"Chofer\",\n  \"status\": \"Activo\",\n  \"driver_id\": \"{{conductores_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('usuarios_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar usuarios",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/{{usuarios_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Cuenta de prueba\",\n  \"username\": \"prueba.final\",\n  \"password\": \"{{password}}\",\n  \"password_confirmation\": \"{{password}}\",\n  \"role\": \"Chofer\",\n  \"status\": \"Activo\",\n  \"driver_id\": \"{{conductores_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar usuarios",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/usuarios/{{usuarios_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "cargas",
+      "item": [
+        {
+          "name": "Listar cargas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cargas",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear cargas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cargas",
+            "description": "Campos: description (obligatorio), type (obligatorio), weight (obligatorio), origin (obligatorio), destination (obligatorio), client_id (obligatorio), freight (obligatorio), departureDate (obligatorio), arrivalDate, observations, status (obligatorio)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Carga API\",\n  \"type\": \"General\",\n  \"weight\": 20,\n  \"origin\": \"Cochabamba\",\n  \"destination\": \"La Paz\",\n  \"client_id\": \"{{clientes_id}}\",\n  \"freight\": 5000,\n  \"departureDate\": \"2026-12-01\",\n  \"status\": \"Programada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('cargas_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar cargas",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cargas/{{cargas_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Carga API\",\n  \"type\": \"General\",\n  \"weight\": 20,\n  \"origin\": \"Cochabamba\",\n  \"destination\": \"La Paz\",\n  \"client_id\": \"{{clientes_id}}\",\n  \"freight\": 5000,\n  \"departureDate\": \"2026-12-01\",\n  \"status\": \"Programada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar cargas",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/cargas/{{cargas_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "viajes",
+      "item": [
+        {
+          "name": "Listar viajes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear viajes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes",
+            "description": "Campos: description (obligatorio), client_id (obligatorio), cargo_id, truck_id (obligatorio), driver_id (obligatorio), origin (obligatorio), destination (obligatorio), date (obligatorio), arrivalDate, freight (obligatorio), remissionNumber, status (obligatorio), fuel, food, others, expenseNotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Carga dentro del viaje\",\n  \"client_id\": \"{{clientes_id}}\",\n  \"truck_id\": \"{{camiones_id}}\",\n  \"driver_id\": \"{{conductores_id}}\",\n  \"origin\": \"Cochabamba\",\n  \"destination\": \"La Paz\",\n  \"date\": \"2026-12-01\",\n  \"freight\": 5000,\n  \"fuel\": 1000,\n  \"food\": 300,\n  \"others\": 0,\n  \"status\": \"Programado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('viajes_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar viajes",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Carga dentro del viaje\",\n  \"client_id\": \"{{clientes_id}}\",\n  \"truck_id\": \"{{camiones_id}}\",\n  \"driver_id\": \"{{conductores_id}}\",\n  \"origin\": \"Cochabamba\",\n  \"destination\": \"La Paz\",\n  \"date\": \"2026-12-01\",\n  \"freight\": 5000,\n  \"fuel\": 1000,\n  \"food\": 300,\n  \"others\": 0,\n  \"status\": \"Programado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar viajes",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "combustible",
+      "item": [
+        {
+          "name": "Listar combustible",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/combustible",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear combustible",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/combustible",
+            "description": "Campos: date (obligatorio), truck_id (obligatorio), trip_id, liters (obligatorio), price (obligatorio), odometer (obligatorio), location (obligatorio)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-01\",\n  \"truck_id\": \"{{camiones_id}}\",\n  \"trip_id\": \"{{viajes_id}}\",\n  \"liters\": 10,\n  \"price\": 17.95,\n  \"odometer\": 10000,\n  \"location\": \"Estacion de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('combustible_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar combustible",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/combustible/{{combustible_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-01\",\n  \"truck_id\": \"{{camiones_id}}\",\n  \"trip_id\": \"{{viajes_id}}\",\n  \"liters\": 10,\n  \"price\": 17.95,\n  \"odometer\": 10000,\n  \"location\": \"Estacion de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar combustible",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/combustible/{{combustible_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "mantenimiento",
+      "item": [
+        {
+          "name": "Listar mantenimiento",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mantenimiento",
+            "description": ""
+          }
+        },
+        {
+          "name": "Crear mantenimiento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mantenimiento",
+            "description": "Campos: truck_id (obligatorio), description (obligatorio), type (obligatorio), date (obligatorio), odometer (obligatorio), cost (obligatorio), workshop (obligatorio), nextDate, status (obligatorio)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"truck_id\": \"{{camiones_id}}\",\n  \"description\": \"Cambio de aceite\",\n  \"type\": \"Preventivo\",\n  \"date\": \"2026-12-01\",\n  \"odometer\": 10000,\n  \"cost\": 300,\n  \"workshop\": \"Taller de prueba\",\n  \"nextDate\": \"2027-01-01\",\n  \"status\": \"Realizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creado', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set('mantenimiento_id', String(pm.response.json().data.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar mantenimiento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mantenimiento/{{mantenimiento_id}}",
+            "description": "Requiere los campos obligatorios. Ajuste los valores antes de enviar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"truck_id\": \"{{camiones_id}}\",\n  \"description\": \"Cambio de aceite\",\n  \"type\": \"Preventivo\",\n  \"date\": \"2026-12-01\",\n  \"odometer\": 10000,\n  \"cost\": 300,\n  \"workshop\": \"Taller de prueba\",\n  \"nextDate\": \"2027-01-01\",\n  \"status\": \"Realizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Eliminar mantenimiento",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/mantenimiento/{{mantenimiento_id}}",
+            "description": "Solo registros de prueba sin dependencias. Puede responder 409 o 422 si existen relaciones u operaciones protegidas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Operaciones del viaje",
+      "item": [
+        {
+          "name": "Entregar ida",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}/entrega",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"arrivalDate\": \"2026-12-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Registrar remision COBOCE",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}/remision",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"remissionNumber\": \"DEMO-REM-001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Facturar remision",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}/remision",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiced\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cobrar remision",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}/remision",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paid\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Regreso con carga",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}/retorno-simple",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{clientes_id}}\",\n  \"description\": \"Mercaderia de retorno\",\n  \"origin\": \"La Paz\",\n  \"freight\": 2500,\n  \"returnedAt\": \"2026-12-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Regreso vacio (alternativa)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/viajes/{{viajes_id}}/sin-carga",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"returnedAt\": \"2026-12-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cobrar carga entregada",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fletes/{{cargas_id}}/cobro",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentStatus\": \"Cobrado\",\n  \"paidAt\": \"2026-12-02\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultas especiales",
+      "item": [
+        {
+          "name": "GPS (administrador)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/gps/location",
+            "description": ""
+          }
+        },
+        {
+          "name": "Resumen chofer (usar su token)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/chofer/resumen",
+            "description": ""
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -5,9 +5,12 @@ use App\Http\Middleware\TransportAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/register', [RegistrationController::class, 'register'])->middleware('throttle:10,1');
+Route::get('/auth/options', fn () => response()->json(['publicRegistration' => (bool) config('app.public_registration')]))->middleware('throttle:120,1');
 Route::post('/login', [RegistrationController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/logout', [RegistrationController::class, 'logout'])->middleware('throttle:30,1');
 Route::middleware([TransportAccess::class, 'throttle:120,1'])->group(function () {
+    Route::get('/chofer/resumen', \App\Http\Controllers\DriverDashboardController::class);
+    Route::get('/gps/location', \App\Http\Controllers\GpsController::class);
     Route::put('/viajes/{id}/remision', [\App\Http\Controllers\TripOperationsController::class, 'remission'])->whereNumber('id');
     Route::put('/viajes/{id}/entrega', [\App\Http\Controllers\TripOperationsController::class, 'deliverOutbound'])->whereNumber('id');
     Route::post('/viajes/{id}/retorno-simple', [\App\Http\Controllers\TripOperationsController::class, 'simpleReturn'])->whereNumber('id');

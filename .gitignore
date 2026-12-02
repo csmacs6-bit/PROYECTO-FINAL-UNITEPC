@@ -14,3 +14,7 @@ node_modules/
 /scripts/httpd-vhosts.before-transportes.conf
 /.transport-verification.json
 /backups/
+/.deploy/
+/.verification/
+/artifacts/
+/backend/storage/app/private/backups/

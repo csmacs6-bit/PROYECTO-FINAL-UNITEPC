@@ -13,7 +13,11 @@
       </div>
     </section>
 
-    <section class="panel-grid">
+    <q-linear-progress v-if="loading" indeterminate />
+    <q-banner v-if="error" class="bg-red-1 text-negative" role="alert">{{ error }}<template #action><q-btn flat label="Reintentar" @click="load" /></template></q-banner>
+    <q-banner v-else-if="!loading && !linked" class="bg-orange-1">Tu cuenta no tiene un conductor vinculado. Pide al administrador que lo seleccione en Usuarios, editando tu cuenta.</q-banner>
+    <q-btn outline no-caps icon="refresh" label="Actualizar mis viajes" :loading="loading" @click="load" />
+    <section v-if="!loading && !error && linked" class="panel-grid">
       <article class="panel">
         <header>
           <q-icon name="route" />
@@ -79,17 +83,32 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import KpiCard from 'components/KpiCard.vue'
 import StatusBadge from 'components/StatusBadge.vue'
-import { maintenance, trips } from 'src/data/mock'
+import { api } from 'src/services/api'
 import { getSession } from 'src/services/auth'
 
 const session = getSession()
-const myTrips = computed(() => trips.filter((trip) => trip.driver === session?.fullName))
-const activeTrips = computed(() => myTrips.value.filter((trip) => trip.status === 'En transito').length)
-const pendingTrips = computed(() => myTrips.value.filter((trip) => trip.status === 'Pendiente').length)
-const assignedMaintenance = computed(() => maintenance.filter((item) => item.driver === session?.fullName))
+const myTrips = ref([]), assignedMaintenance = ref([]), loading = ref(true), error = ref(''), linked = ref(false)
+let timer, disposed = false, controller
+async function load() {
+  controller?.abort()
+  controller = new AbortController()
+  loading.value = true
+  try {
+    const result = await api('/chofer/resumen', { signal: controller.signal })
+    if (disposed) return
+    myTrips.value = result.trips; assignedMaintenance.value = result.maintenance; linked.value = result.linked; error.value = ''
+  } catch (cause) { if (!disposed) { error.value = cause.message; myTrips.value = []; assignedMaintenance.value = [] } }
+  finally { if (!disposed) loading.value = false }
+}
+const refresh = () => { if (document.visibilityState === 'visible' && !loading.value) load() }
+onMounted(() => { load(); timer = setInterval(refresh, 30000); document.addEventListener('visibilitychange', refresh) })
+onUnmounted(() => { disposed = true; controller?.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', refresh) })
+const activeTrips = computed(() => myTrips.value.filter((trip) => ['En transito', 'En retorno'].includes(trip.status)).length)
+const pendingTrips = computed(() => myTrips.value.filter((trip) => ['Programado', 'Pendiente de retorno'].includes(trip.status)).length)
+
 </script>
 
 <style scoped>
@@ -104,7 +123,6 @@ const assignedMaintenance = computed(() => maintenance.filter((item) => item.dri
   border-radius: 16px;
   background:
     linear-gradient(115deg, rgba(15, 23, 42, .94), rgba(30, 58, 138, .82), rgba(30, 41, 59, .35)),
-    url('/img/truck.jpg') center / cover no-repeat,
     url('/img/truck-hero.png') center / cover no-repeat;
 }
 

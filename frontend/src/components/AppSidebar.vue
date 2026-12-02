@@ -171,7 +171,6 @@ p {
   border-radius: 10px;
   background:
     linear-gradient(rgba(30, 58, 138, .25), rgba(30, 58, 138, .25)),
-    url('/img/truck.jpg') center / cover no-repeat,
     url('/img/truck-hero.png') center / cover no-repeat;
 }
 

@@ -65,6 +65,9 @@ class RegistrationController extends Controller
             }
             if ($field['unique'] ?? false) $rules[$name][] = Rule::unique($module, $name)->ignore($id);
         }
+        if ($module === 'usuarios' && $request->filled('driver_id')) {
+            $rules['role'][] = Rule::in(['Chofer']);
+        }
         if ($module === 'viajes') $rules['arrivalDate'][] = 'required_if:status,Completado,En retorno,Pendiente de retorno';
         if ($module === 'cargas' && $id && DB::table('viajes')->where('return_cargo_id', $id)->exists()) {
             $rules['weight'][0] = 'nullable';
@@ -268,8 +271,9 @@ class RegistrationController extends Controller
 
     public function register(Request $request)
     {
-        // Public registration creates ordinary accounts; administrators create privileged accounts.
-        $request->merge(['role' => $request->input('role') === 'Chofer' ? 'Chofer' : 'Usuario', 'status' => 'Activo']);
+        abort_unless(config('app.public_registration'), 403, 'El registro publico esta deshabilitado. Solicita tu cuenta al administrador.');
+        $request->validate(['role' => ['required', Rule::in(['Chofer'])]]);
+        $request->merge(['status' => 'Activo', 'driver_id' => null]);
         return response()->json(['data' => $this->insert('usuarios', $this->validateData($request, 'usuarios'))], 201);
     }
 

@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'protrack' => [
+        'share_url' => env('PROTRACK_SHARE_URL'),
+        'account' => env('PROTRACK_ACCOUNT'),
+        'password' => env('PROTRACK_PASSWORD'),
+        'imei' => env('PROTRACK_IMEI'),
+        'label' => env('PROTRACK_LABEL', 'Camión GPS'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

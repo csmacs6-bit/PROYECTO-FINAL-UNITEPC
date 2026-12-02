@@ -6,11 +6,17 @@
     "dev": "quasar dev",
     "build": "quasar build",
     "test:analytics": "node scripts/test-analytics.mjs",
-    "test:components": "node scripts/test-components.mjs"
+    "test:components": "node scripts/test-components.mjs",
+    "test:reports": "node scripts/test-report-print.mjs",
+    "test:browser": "node scripts/test-browser.mjs",
+    "test": "npm run test:analytics && npm run test:components && npm run test:reports"
   },
-  "workspaces": ["frontend"],
+  "workspaces": [
+    "frontend"
+  ],
   "devDependencies": {
-    "@quasar/app-vite": "^1.9.0"
+    "@quasar/app-vite": "^1.9.0",
+    "playwright": "^1.65.2"
   },
   "engines": {
     "node": ">=18"

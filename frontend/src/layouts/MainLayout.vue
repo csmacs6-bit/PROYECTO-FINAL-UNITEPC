@@ -3,7 +3,7 @@
     <truck-watermark />
 
     <header class="mobile-topbar">
-      <q-btn flat round dense icon="menu" @click="sidebarOpen = true" />
+      <q-btn flat round dense icon="menu" aria-label="Abrir menú" @click="sidebarOpen = true" />
       <strong>Transportes Merida</strong>
       <span />
     </header>

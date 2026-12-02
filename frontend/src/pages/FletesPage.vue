@@ -148,7 +148,8 @@ async function tick(row, field, value, useLegacyPayment = false, chosen = false)
 }
 </script>
 <style scoped>
-.freights-page { display: grid; gap: 18px; }
+.freights-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
+.freights-page > * { min-width: 0; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 h1 { margin: 0; color: #1f2937; font-size: 24px; font-weight: 900; }
 p { color: #6b7280; }

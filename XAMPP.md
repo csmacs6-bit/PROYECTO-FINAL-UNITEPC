@@ -1,23 +1,30 @@
-# Iniciar con quasar dev
+# Inicio separado del frontend y el backend
 
-El inicio habitual, desde la carpeta principal o desde `frontend`, es:
+Inicia MySQL desde el panel de XAMPP. Conserva el puerto y las credenciales de backend/.env (en este equipo, puerto 3303). Apache no es necesario para usar Artisan.
 
-```powershell
+En Git Bash, desde la carpeta principal:
+
+```bash
+cd frontend
 quasar dev
 ```
 
-Quasar comprueba MySQL y, si está apagado, inicia el MySQL existente de XAMPP.
-En este equipo utiliza el puerto **3303**. También inicia automáticamente un
-servidor local de Laravel en un puerto libre y conecta `/api` con él. No hace
-falta iniciar Apache ni ejecutar `php artisan serve` por separado.
+En otra terminal PowerShell, desde la carpeta principal:
 
-La dirección habitual es `http://127.0.0.1:9000/`. Si el puerto está ocupado,
-Quasar muestra el siguiente disponible. Mantén abierta la terminal mientras
-uses el sistema; `Ctrl+C` detiene Quasar y su Laravel. MySQL se conserva abierto.
+```powershell
+cd backend
+php artisan serve --host=127.0.0.1 --port=8000
+```
 
-Se necesitan Node.js, PHP, las dependencias instaladas y `backend/.env`
-configurado. La ruta de XAMPP es `C:\xampp`; puede cambiarse mediante
-`XAMPP_HOME`, y el ejecutable de PHP mediante `PHP_BINARY`.
+El frontend se abre normalmente en http://127.0.0.1:9000 y conecta /api con Laravel en http://127.0.0.1:8000. Quasar solo inicia la interfaz; Laravel y MySQL se inician por separado. Sin el backend, las funciones que consultan o guardan datos no funcionan.
+
+Mantén ambas terminales abiertas. Ctrl+C detiene el servidor de esa terminal. Reinicia Quasar si estaba abierto antes del cambio.
+
+Si PowerShell no reconoce php, desde backend ejecuta:
+
+```powershell
+& C:\xampp\php\php.exe artisan serve --host=127.0.0.1 --port=8000
+```
 
 ## Apache opcional
 
@@ -51,9 +58,7 @@ Abre la dirección que muestra Quasar e inicia sesión. Reinicia Quasar si ya es
 
 ## En las siguientes sesiones
 
-Ejecuta `quasar dev` desde la carpeta principal o `frontend`. MySQL y Laravel se
-preparan automáticamente. Apache solo es necesario si quieres usar también el
-alias opcional `http://localhost/transportes`.
+Inicia MySQL en XAMPP y los dos servidores por separado, siguiendo los comandos anteriores.
 
 ## Verificar
 

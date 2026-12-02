@@ -1,249 +1,99 @@
-# Organización del código
+# Sistema de gestión de transporte de carga pesada
 
-- **frontend/**: interfaz y avances del frontend. Consulta [frontend/README.md](frontend/README.md).
-- **backend/**: servidor Laravel.
-- **shared/**: definición de formularios compartida por ambas partes.
+Proyecto final de Taller de Ingeniería de Software, Ingeniería de Sistemas — UNITEPC.
 
-Para iniciar la interfaz desde la carpeta principal: `quasar dev`.
-Para instalar las dependencias: `npm install`. También puedes iniciar desde `frontend` con `quasar dev`.
+Centraliza clientes, camiones, conductores, viajes, gastos, mantenimiento, remisiones y cobros. Quasar/Vue consume una API Laravel con persistencia en MySQL/MariaDB o SQLite.
 
-# PROYECTO-FINAL-UNITEPC
+## Funciones disponibles
 
-La primera etapa de registros con Laravel está implementada. Consulta [REGISTROS.md](REGISTROS.md) para iniciar el backend y el frontend, crear el administrador y configurar la base de datos.
+- Administrador: registro, consulta, edición y eliminación de registros permitidos; administración de cuentas y vinculación de choferes.
+- Chofer: consulta de sus viajes mediante una cuenta vinculada a un conductor.
+- Viajes: carga integrada en el formulario, gastos iniciales, entrega de ida, retorno con carga y regreso vacío.
+- Combustible: registro automático desde el viaje, sin duplicarlo en los totales. Precio configurable en `shared/fuel.json`.
+- Remisiones COBOCE: número único, facturación, cobro y asignación explícita de cobros históricos.
+- Fletes de ida y retorno con cobros independientes; separación de ingresos previstos y dinero cobrado.
+- Paneles, filtros e impresión/guardado PDF desde el navegador.
+- GPS mediante enlace compartido o API Protrack, con mensajes de disponibilidad y antigüedad de posición.
+- Respaldo cifrado y recuperación de registros en una base vacía.
 
-`quasar dev` prepara MySQL y Laravel automáticamente; Apache no es necesario para el desarrollo. Consulta [XAMPP.md](XAMPP.md) para la instalación inicial y el alias opcional de Apache.
-# Sistema de Gestión para Empresa de Transporte de Carga Pesada
+## Instalación local
 
-## Descripción del proyecto
+Requisitos: PHP 8.2 o superior, Composer, extensiones PDO, mbstring y OpenSSL; Node.js 18 o superior y npm. Para las pruebas de navegador, Node.js 20 o superior. MySQL requiere `pdo_mysql`; SQLite requiere `pdo_sqlite`.
 
-El presente proyecto consiste en el desarrollo de un sistema de gestión para una empresa dedicada al transporte de carga pesada mediante camiones.
+Desde la raíz:
 
-El sistema tiene como finalidad mejorar la organización, control y administración de las principales operaciones de la empresa, centralizando la información relacionada con clientes, camiones, conductores, cargas, viajes, gastos y mantenimiento.
+```powershell
+npm ci
+cd backend
+composer install
+Copy-Item .env.example .env # Solo en una instalación nueva
+php artisan key:generate # Solo en una instalación nueva
+```
 
-Actualmente, la empresa presenta dificultades para organizar y consultar la información de sus operaciones, debido a que diferentes registros pueden encontrarse dispersos o realizarse de manera manual. Esto dificulta el seguimiento de los viajes, el control de los gastos, la administración de los vehículos y la obtención de información para la toma de decisiones.
+Configura la base en `backend/.env`. Para XAMPP, inicia MySQL y ajusta host, puerto, nombre y credenciales a tu equipo. El ejemplo usa el puerto local 3303; otras instalaciones pueden usar 3306.
 
-Por medio del sistema se busca facilitar la gestión de las actividades de la empresa y mantener un registro organizado de las operaciones realizadas.
+```powershell
+php artisan transport:database # Crear la base MySQL si no existe
+php artisan migrate
+php artisan transport:admin # Pide las credenciales del administrador inicial
+php artisan serve --host=127.0.0.1 --port=8000
+```
 
----
+En otra terminal, desde la raíz:
 
-## Problema
+```powershell
+npm run dev
+```
 
-La empresa de transporte de carga pesada presenta dificultades en la organización y control de sus operaciones.
+Abre la dirección de Quasar, normalmente `http://127.0.0.1:9000`. Mantén ambos servidores y MySQL activos. Consulta [XAMPP.md](XAMPP.md).
 
-Entre las principales problemáticas identificadas se encuentran:
+Para SQLite, crea un archivo vacío `backend/database/database.sqlite`, configura `DB_CONNECTION=sqlite` y la ruta absoluta del archivo en `DB_DATABASE`, y ejecuta migraciones. Omite `transport:database`; no necesitas MySQL. No cambies la conexión de trabajo para ejecutar una demostración.
 
-- Falta de organización de la información de los viajes.
-- Dificultad para llevar un control adecuado de los camiones.
-- Dificultad para conocer la disponibilidad de los camiones.
-- Falta de un registro organizado de los conductores.
-- Dificultad para controlar las cargas transportadas.
-- Falta de control detallado de los gastos de cada viaje.
-- Dificultad para controlar combustible, peajes, viáticos y otros gastos.
-- Falta de información organizada sobre los ingresos y fletes.
-- Dificultad para consultar el historial de viajes.
-- Falta de control sobre los mantenimientos realizados a los camiones.
-- Dificultad para conocer los próximos mantenimientos.
-- Demora en la búsqueda y consulta de información.
-- Dificultad para generar reportes de las operaciones.
+## Cuentas y acceso
 
----
+El administrador inicial se crea con `transport:admin`. Las demás cuentas se crean desde Usuarios; selecciona el conductor para cada chofer. Los roles son Administrador y Chofer. Las cuentas inactivas no pueden ingresar y los tokens vencen a las 12 horas.
 
-## Objetivo general
+`PUBLIC_REGISTRATION=false` es el valor predeterminado. Si habilitas el registro público en un entorno controlado, solo crea cuentas Chofer, sin conductor vinculado. Nunca crea administradores. Las contraseñas se guardan con hash y no se devuelven en la API.
 
-Mejorar la gestión, organización y control de las operaciones de una empresa de transporte de carga pesada mediante el desarrollo de un sistema de gestión que permita centralizar y administrar la información generada por sus diferentes actividades.
+## Verificación
 
----
+Desde la raíz:
 
-## Objetivos específicos
+```powershell
+npm test
+npm run build
+npm run test:browser
+```
 
-- Analizar los procesos actuales relacionados con la gestión y control de las operaciones de la empresa.
-- Identificar las principales necesidades y dificultades existentes en el manejo de la información.
-- Organizar la información correspondiente a los viajes, camiones y cargas transportadas.
-- Mejorar el control de los gastos generados durante cada viaje.
-- Facilitar el registro y consulta de los costos, fletes e ingresos.
-- Mantener un historial de los viajes realizados por cada camión.
-- Mejorar el control de los mantenimientos realizados a los camiones.
-- Facilitar la consulta de información histórica.
-- Generar reportes de viajes, gastos, ingresos y operaciones.
+Desde `backend`:
 
----
+```powershell
+php artisan test
+```
 
-# Funcionalidades del sistema
+El backend se prueba con SQLite en memoria. El navegador usa el frontend compilado, Laravel y una base temporal en `.verification/` con datos ficticios. No modifica tu `.env` ni tus registros. Por defecto utiliza Microsoft Edge; para Chromium ejecuta `npx playwright install chromium` y configura `PLAYWRIGHT_CHANNEL=chromium`. Las capturas quedan fuera de Git.
 
-## Gestión de usuarios
+## Documentación de entrega
 
-El sistema permitirá administrar los usuarios que tendrán acceso a las diferentes funciones.
+- [Guion y comprobaciones](docs/PRESENTACION.md).
+- [Resultados de verificación](docs/VERIFICACION.md).
+- [Requerimientos y evidencia](docs/REQUERIMIENTOS.md).
+- [API y colección Postman](docs/API.md).
+- [Respaldo y recuperación](docs/RESPALDOS.md).
+- [Flujo operativo de viajes](VIAJES.md).
+- [Configuración GPS](GPS.md).
+- [Registros y validaciones](REGISTROS.md).
 
-- Inicio de sesión.
-- Registro de usuarios.
-- Modificación de usuarios.
-- Gestión de roles y permisos.
-- Control de acceso a las funciones del sistema.
+## Organización y arquitectura
 
-## Gestión de clientes
+`frontend/src` contiene páginas, componentes, servicios HTTP y navegación. `backend/app` contiene controladores, permisos y servicios; `backend/routes`, las rutas y comandos. `backend/database` conserva migraciones y datos de demostración. `shared` define campos de formularios y combustible. `scripts` contiene comprobaciones y empaquetado; `docs`, la documentación.
 
-Permitirá administrar la información de los clientes que utilizan los servicios de transporte.
+El navegador solicita datos a la API. Laravel verifica token y rol, valida entradas y ejecuta operaciones relacionadas en transacciones. Las claves foráneas protegen las relaciones. Los cálculos y reportes consumen los registros guardados.
 
-- Registro de clientes.
-- Modificación de información.
-- Consulta de clientes.
-- Historial de servicios realizados.
+## Despliegue
 
-## Gestión de camiones
+El `Dockerfile` compila Quasar y sirve Laravel y la interfaz con FrankenPHP bajo el mismo dominio. El arranque aplica migraciones y escucha `PORT`. En Railway, configura healthcheck `/up`, una réplica y un volumen en `/data`.
 
-Permitirá registrar y controlar los vehículos pertenecientes a la empresa.
+Variables mínimas: `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` propia, `APP_URL` HTTPS, `DB_CONNECTION=sqlite`, `DB_DATABASE=/data/transportes.sqlite`, `SESSION_DRIVER=file`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`, `LOG_CHANNEL=stderr` y `PUBLIC_REGISTRATION=false`. Configura GPS según [GPS.md](GPS.md).
 
-- Registro de camiones.
-- Información de placa.
-- Marca y modelo.
-- Tipo de vehículo.
-- Capacidad de carga.
-- Consulta de información.
-- Historial de viajes.
-- Historial de mantenimiento.
-
-## Gestión de conductores
-
-Permitirá administrar la información de los conductores de la empresa.
-
-- Registro de conductores.
-- Datos personales.
-- Número de licencia.
-- Categoría de licencia.
-- Fecha de vencimiento.
-- Consulta de información.
-- Historial de viajes realizados.
-
-## Gestión de cargas
-
-Permitirá registrar la información correspondiente a las cargas transportadas.
-
-- Registro de cargas.
-- Descripción de la carga.
-- Tipo de carga.
-- Peso.
-- Origen.
-- Destino.
-- Cliente relacionado.
-- Observaciones.
-
-## Gestión de viajes
-
-Este módulo permitirá registrar y controlar los viajes realizados por la empresa.
-
-- Registro de viajes.
-- Selección del cliente.
-- Registro de la carga.
-- Asignación del camión.
-- Asignación del conductor.
-- Registro del origen y destino.
-- Fecha de salida.
-- Fecha de llegada.
-- Registro del flete.
-- Control del estado del viaje.
-- Consulta del historial de viajes.
-
-## Gestión de gastos
-
-Permitirá registrar los gastos generados durante cada viaje.
-
-- Gastos de combustible.
-- Gastos de peajes.
-- Viáticos.
-- Reparaciones.
-- Otros gastos.
-- Cálculo del total de gastos.
-- Consulta de gastos por viaje.
-
-## Gestión de mantenimiento
-
-Permitirá llevar un control de los mantenimientos realizados a los camiones.
-
-- Registro de mantenimientos.
-- Tipo de mantenimiento.
-- Fecha.
-- Descripción.
-- Kilometraje.
-- Costo.
-- Próximo mantenimiento.
-- Historial de mantenimiento por camión.
-
-## Reportes
-
-El sistema permitirá obtener información organizada de las operaciones de la empresa.
-
-- Reportes de viajes.
-- Reportes de gastos.
-- Reportes de ingresos.
-- Reportes de camiones.
-- Reportes de conductores.
-- Reportes de clientes.
-- Reportes de mantenimiento.
-- Reportes por períodos de tiempo.
-
----
-
-# Tecnologías utilizadas
-
-## Frontend
-
-El frontend será desarrollado utilizando:
-
-- **Quasar Framework**
-- **Vue.js**
-- **JavaScript**
-- **Pinia**
-- **Axios**
-
-El frontend será responsable de la interfaz y de la interacción del usuario con las diferentes funciones del sistema.
-
-## Backend
-
-El backend será desarrollado utilizando:
-
-- **Laravel**
-- **PHP**
-- **API REST**
-
-El backend será responsable de la lógica del sistema, procesamiento de información, validaciones y comunicación con la base de datos.
-
-## Base de datos
-
-Para el almacenamiento de información se utilizará:
-
-- **MySQL / MariaDB**
-
-La base de datos almacenará la información relacionada con usuarios, clientes, camiones, conductores, cargas, viajes, gastos y mantenimientos.
-
-## Herramientas de desarrollo
-
-- Visual Studio Code
-- Git
-- GitHub
-- XAMPP
-- Composer
-- Node.js
-- npm
-
----
-
-# Arquitectura del proyecto
-
-El sistema estará organizado en tres partes principales:
-
-```text
-                 SISTEMA DE TRANSPORTE
-                         │
-          ┌──────────────┴──────────────┐
-          │                             │
-      FRONTEND                       BACKEND
-      Quasar                         Laravel
-      Vue.js                         PHP
-          │                             │
-          └──────────────┬──────────────┘
-                         │
-                      API REST
-                         │
-                         ▼
-                    BASE DE DATOS
-                    MySQL/MariaDB
+`node scripts/package-railway.mjs` prepara una carpeta de actualización sin credenciales, bases locales, dependencias ni respaldos. Conserva el volumen y la APP_KEY. XAMPP y Railway no se sincronizan automáticamente: respalda el entorno que utilices. La configuración incluida no acredita por sí sola que el servicio remoto esté disponible.

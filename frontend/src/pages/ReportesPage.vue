@@ -4,13 +4,23 @@
     <q-linear-progress v-if="loading" indeterminate />
     <q-banner v-if="loadError" class="bg-red-1 text-negative">{{ loadError }}<template #action><q-btn flat label="Reintentar" @click="load" /></template></q-banner>
     <section class="filters">
-      <q-input v-model="month" outlined dense clearable type="month" label="Mes de salida (vacío: todos)" />
+      <q-select v-model="period" outlined dense emit-value map-options :options="periodOptions" label="Período" />
+      <q-input v-if="period === 'day'" v-model="day" outlined dense type="date" label="Día" />
+      <q-input v-if="period === 'month'" v-model="month" outlined dense type="month" label="Mes" />
+      <q-input v-if="period === 'year'" v-model="year" outlined dense type="number" min="1000" max="9999" label="Año" />
+      <template v-if="period === 'range'">
+        <q-input v-model="from" outlined dense type="date" label="Desde" />
+        <q-input v-model="to" outlined dense type="date" :min="from" label="Hasta" />
+      </template>
       <q-select v-model="truck" outlined dense clearable emit-value map-options :options="records.camiones.map(r => ({ label: r.plate, value: r.id }))" label="Camión" />
       <q-select v-model="driver" outlined dense clearable emit-value map-options :options="records.conductores.map(r => ({ label: r.name, value: r.id }))" label="Conductor" />
       <q-select v-model="client" outlined dense clearable emit-value map-options :options="records.clientes.map(r => ({ label: r.name, value: r.id }))" label="Cliente (ida o retorno)" />
       <q-input v-model="search" outlined dense clearable label="Buscar viaje, ruta o remisión" />
       <q-btn outline no-caps icon="refresh" label="Actualizar" :loading="loading" @click="load" />
     </section>
+    <q-banner v-if="!validPeriod" class="bg-orange-1 text-dark" role="alert">Completa un período válido. En un rango, la fecha final debe ser igual o posterior a la inicial.</q-banner>
+    <q-btn color="primary" no-caps icon="print" label="Imprimir reporte / Guardar PDF" :disable="loading || !!loadError || !validPeriod" @click="printReport" />
+    <p>Se imprime la pestaña seleccionada con todos los resultados de los filtros, sin paginación. Las fechas corresponden a salida, registro de combustible o servicio de mantenimiento según el dato.</p>
     <q-tabs v-model="tab" align="left" active-color="primary"><q-tab name="summary" label="Resumen general" /><q-tab name="expenses" label="Gastos mensuales" /><q-tab name="trips" label="Viajes y retornos" /><q-tab name="maintenance" label="Mantenimiento" /><q-tab name="payments" label="Cobros y remisiones" /></q-tabs>
     <q-tab-panels v-model="tab" animated>
       <q-tab-panel name="summary">
@@ -46,13 +56,20 @@
 </template>
 <script setup>
 import { computed, ref } from 'vue'
+import { useQuasar } from 'quasar'
+import { matchesPeriod, isValidPeriod, printTableReport } from 'src/services/report-print'
 import KpiCard from 'components/KpiCard.vue'
 import { money } from 'src/data/mock'
 import { records, moduleData } from 'src/services/registrations'
-import { tripRows, freightRows, freightAmount, collectedAmount, pendingAmount, useLiveRecords } from 'src/services/analytics'
+import { tripRows, freightRows, freightAmount, collectedAmount, pendingAmount, useLiveRecords, today } from 'src/services/analytics'
 const { loading, loadError, load } = useLiveRecords()
 const tab = ref('summary'), month = ref(''), truck = ref(null), driver = ref(null), client = ref(null), search = ref('')
-const inMonth = date => !month.value || date?.startsWith(month.value)
+const period = ref('all'), day = ref(today()), year = ref(today().slice(0, 4)), from = ref(today()), to = ref(today())
+const periodOptions = [{ label: 'Todos', value: 'all' }, { label: 'Diario', value: 'day' }, { label: 'Mensual', value: 'month' }, { label: 'Anual', value: 'year' }, { label: 'Rango de fechas', value: 'range' }]
+month.value = today().slice(0, 7)
+const periodFilter = computed(() => ({ period: period.value, day: day.value, month: month.value, year: String(year.value || ''), from: from.value, to: to.value }))
+const validPeriod = computed(() => isValidPeriod(periodFilter.value))
+const inMonth = date => matchesPeriod(date, periodFilter.value)
 const baseTrips = computed(() => tripRows.value.filter(t => (!truck.value || t.truck_id === truck.value) && (!driver.value || t.driver_id === driver.value) && (!client.value || t.client_id === client.value || t.returnCargo?.client_id === client.value) && (!search.value || [t.id, t.description, t.origin, t.destination, t.remissionNumber, t.returnCargo?.description].join(' ').toLowerCase().includes(search.value.toLowerCase()))))
 const trips = computed(() => baseTrips.value.filter(t => inMonth(t.date) || (t.returnCargo && inMonth(t.returnCargo.departureDate || t.returnCargo.arrivalDate))))
 const maintenance = computed(() => moduleData().maintenance.filter(m => inMonth(m.date) && (!truck.value || m.truck_id === truck.value) && ((!driver.value && !client.value && !search.value) || baseTrips.value.some(t => t.truck_id === m.truck_id))))
@@ -98,9 +115,38 @@ const paymentColumns = cols([
   { name: 'delivery', label: 'Entrega', field: r => r.completed ? 'Completado' : r.status }, { name: 'invoicedAt', label: 'Fecha facturada', field: r => r.invoicedAt || '—' }, { name: 'dueAt', label: 'Cobro estimado', field: r => r.dueAt || '—' },
   { name: 'paymentStatus', label: 'Cobro', field: 'paymentStatus' }, { name: 'paidAt', label: 'Fecha cobrada', field: r => r.paidAt || '—' },
 ])
+const $q = useQuasar()
+function printReport() {
+  if (!validPeriod.value || loading.value || loadError.value) return
+  const reports = {
+    summary: { title: 'Resumen general', columns: cols([{ name: 'label', label: 'Concepto', field: 'label' }, { name: 'value', label: 'Valor', field: 'value' }]), rows: [
+      ['Fletes registrados', money(totalFreight.value)], ['Cobrado', money(collected.value)], ['Entregados por cobrar', money(pending.value)],
+      ['Gastos de operación', money(totalExpenses.value)], ['Resultado previsto', money(totalFreight.value - totalExpenses.value)],
+      ['Cobrado menos gastos', money(collected.value - totalExpenses.value)], ['Viajes registrados', trips.value.length],
+      ['Por regresar', trips.value.filter(t => ['Pendiente de retorno', 'En retorno'].includes(t.status)).length],
+    ].map(([label, value]) => ({ label, value })) },
+    expenses: { title: 'Gastos por mes', columns: expenseColumns, rows: monthlyExpenses.value },
+    trips: { title: 'Viajes y retornos', columns: tripColumns, rows: trips.value },
+    maintenance: { title: 'Mantenimiento', columns: maintenanceColumns, rows: maintenance.value },
+    payments: { title: 'Cobros y remisiones', columns: paymentColumns, rows: payments.value },
+  }
+  const filter = periodFilter.value
+  const periodLabel = { all: 'Todos', day: filter.day, month: filter.month, year: filter.year, range: filter.from + ' al ' + filter.to }[filter.period]
+  const labels = ['Período: ' + periodLabel]
+  if (truck.value) labels.push('Camión: ' + records.camiones.find(r => r.id === truck.value)?.plate)
+  if (driver.value) labels.push('Conductor: ' + records.conductores.find(r => r.id === driver.value)?.name)
+  if (client.value) labels.push('Cliente: ' + records.clientes.find(r => r.id === client.value)?.name)
+  if (search.value) labels.push('Búsqueda: ' + search.value)
+  try {
+    printTableReport({ ...reports[tab.value], filters: labels, note: 'Las fechas corresponden a salida, registro de combustible o servicio según el dato. Los fletes incluyen importes pendientes de cobro. El resultado previsto no representa dinero cobrado. Los gastos incluyen diésel, viáticos, otros gastos y mantenimiento.' })
+  } catch {
+    $q.notify({ type: 'negative', message: 'No se pudo abrir la impresión. Intenta nuevamente.' })
+  }
+}
 </script>
 <style scoped>
-.reports-page { display: grid; gap: 18px; }
+.reports-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
+.reports-page > * { min-width: 0; }
 h1 { margin: 0; color: #1f2937; font-size: 24px; font-weight: 900; }
 p { color: #6b7280; }
 .filters, .kpi-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }

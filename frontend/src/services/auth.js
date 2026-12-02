@@ -1,7 +1,15 @@
 ﻿import { api } from './api'
 const STORAGE_KEY = 'tm_auth_session'
 export function getSession() {
-  try { const session = JSON.parse(localStorage.getItem(STORAGE_KEY)); return session?.token ? session : null } catch { return null }
+  try {
+    const session = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    if (!session?.token) return null
+    if (['Usuario', 'Operador'].includes(session.role)) {
+      session.role = 'Administrador'
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+    }
+    return session
+  } catch { return null }
 }
 export async function login(username, password) {
   try {

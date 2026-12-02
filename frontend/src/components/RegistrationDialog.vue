@@ -9,6 +9,10 @@
       <q-form @submit="save">
         <q-card-section class="q-gutter-md" style="max-height: 65vh; overflow-y: auto">
           <q-banner v-if="message" rounded class="bg-red-1 text-negative" role="alert">{{ message }}</q-banner>
+          <q-banner v-if="moduleKey === 'usuarios'" rounded class="bg-blue-1 text-primary">
+            Para cuentas de chofer, selecciona su conductor vinculado para mostrar sus viajes reales. El rol determina los permisos y el estado Activo permite iniciar sesión.
+            <div v-if="record">La contraseña actual no se muestra. Completa y confirma una nueva solo si deseas cambiarla.</div>
+          </q-banner>
           <template v-for="field in fields" :key="field.name">
             <div v-if="field.section" class="text-subtitle1 text-weight-bold q-pt-md">{{ field.section }}</div>
             <q-select
@@ -39,7 +43,7 @@
         </q-card-section>
         <q-card-actions align="right" class="q-pa-md">
           <q-btn flat no-caps label="Cancelar" :disable="saving" @click="visible = false" />
-          <q-btn unelevated no-caps color="primary" label="Guardar registro" type="submit" :loading="saving" />
+          <q-btn unelevated no-caps color="primary" :label="moduleKey === 'usuarios' ? 'Guardar usuario' : 'Guardar registro'" type="submit" :loading="saving" />
         </q-card-actions>
       </q-form>
     </q-card>

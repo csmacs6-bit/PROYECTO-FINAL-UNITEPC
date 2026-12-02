@@ -186,8 +186,8 @@ export function createModules(data = {}) {
     },
     usuarios: {
       title: 'Usuarios',
-      subtitle: 'Administracion visual de cuentas y roles del sistema.',
-      action: 'Nuevo Usuario',
+      subtitle: 'Gestiona los datos, roles y acceso de las cuentas del sistema.',
+      action: 'Crear usuario',
       icon: 'groups',
       cards: users.map((user) => ({
         id: user.id,

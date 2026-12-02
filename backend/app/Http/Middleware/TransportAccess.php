@@ -16,7 +16,7 @@ class TransportAccess
             ->where('token', hash('sha256', $token))->where('expires_at', '>', now())
             ->where('usuarios.status', 'Activo')->select('usuarios.*')->first();
         abort_unless($user, 401, 'La sesión venció. Inicia sesión nuevamente.');
-        abort_if($user->role === 'Chofer', 403, 'No tienes permiso para administrar registros.');
+        abort_if($user->role === 'Chofer' && !($request->isMethod('GET') && $request->is('api/chofer/resumen')), 403, 'No tienes permiso para administrar registros.');
         $request->attributes->set('transportUser', $user);
         return $next($request);
     }

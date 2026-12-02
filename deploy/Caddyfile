@@ -1,0 +1,13 @@
+{
+    auto_https off
+    admin off
+    frankenphp
+}
+
+:{$PORT:8080} {
+    root * /app/backend/public
+    encode gzip
+    @hidden path /.env /.env/* /.git /.git/*
+    respond @hidden 404
+    php_server
+}

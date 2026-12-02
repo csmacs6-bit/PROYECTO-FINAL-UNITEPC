@@ -5,6 +5,41 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
+Artisan::command('transport:backup {--path= : Directorio de destino}', function () {
+    try {
+        $path = app(\App\Services\TransportBackup::class)->create($this->option('path') ?: storage_path('app/private/backups'));
+        $this->info('Respaldo cifrado y verificado: '.$path);
+        $this->comment('Conserva la APP_KEY de esta instalación por separado para poder recuperarlo.');
+        return 0;
+    } catch (\Throwable $error) {
+        $this->error($error instanceof \RuntimeException ? $error->getMessage() : 'No se pudo crear el respaldo.');
+        return 1;
+    }
+})->purpose('Respaldar los registros del transporte sin modificar la base');
+
+Artisan::command('transport:restore {file : Respaldo cifrado .enc}', function () {
+    try {
+        $counts = app(\App\Services\TransportBackup::class)->restore($this->argument('file'));
+        $this->table(['Tabla', 'Registros recuperados'], collect($counts)->map(fn ($count, $table) => [$table, $count])->values()->all());
+        return 0;
+    } catch (\Throwable $error) {
+        $this->error($error instanceof \Illuminate\Contracts\Encryption\DecryptException ? 'El respaldo no es válido o la APP_KEY no coincide.' : ($error instanceof \RuntimeException ? $error->getMessage() : 'No se pudo recuperar el respaldo. La operación se revirtió.'));
+        return 1;
+    }
+})->purpose('Recuperar registros en una base migrada vacía, conservando relaciones');
+
+Artisan::command('transport:gps-check', function () {
+    try {
+        $position = app(\App\Services\Protrack::class)->location();
+        $this->info('Protrack respondió correctamente. Estado: '.$position['status']);
+        $this->info('Coordenadas válidas: '.($position['latitude'] !== null ? 'sí' : 'no'));
+        return 0;
+    } catch (\Throwable $error) {
+        $this->error($error instanceof \RuntimeException ? $error->getMessage() : 'No se pudo completar el diagnóstico GPS.');
+        return 1;
+    }
+})->purpose('Comprobar GPS sin mostrar credenciales, tokens ni coordenadas');
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

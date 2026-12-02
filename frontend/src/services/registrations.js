@@ -6,7 +6,7 @@ export { schema }
 export const records = reactive(Object.fromEntries(Object.keys(schema).map((key) => [key, []])))
 
 export async function loadRecords(key) {
-  const keys = key === 'usuarios' ? ['usuarios'] : Object.keys(schema).filter((name) => name !== 'usuarios')
+  const keys = key === 'usuarios' ? ['usuarios', 'conductores'] : Object.keys(schema).filter((name) => name !== 'usuarios')
   const results = await Promise.all(keys.map(async (name) => [name, (await api(`/${name}`)).data]))
   for (const [name, rows] of results) records[name] = rows
 }

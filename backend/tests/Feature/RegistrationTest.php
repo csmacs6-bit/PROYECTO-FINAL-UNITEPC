@@ -23,11 +23,19 @@ class RegistrationTest extends TestCase
         return $this->postJson('/api/login', ['username' => 'admin', 'password' => 'secure123'])->assertOk()->json('token');
     }
 
+    public function test_public_registration_can_be_disabled_for_production(): void
+    {
+        config(['app.public_registration' => false]);
+        $this->getJson('/api/auth/options')->assertOk()->assertJsonPath('publicRegistration', false);
+        $this->postJson('/api/register', ['fullName' => 'Intruso', 'username' => 'intruso', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Administrador'])->assertForbidden();
+        $this->assertDatabaseMissing('usuarios', ['username' => 'intruso']);
+    }
+
     public function test_registration_persists_and_lists_every_module_with_relations(): void
     {
         $this->withToken($this->administrator());
         $fixtures = [
-            'usuarios' => ['fullName' => 'Operador', 'username' => 'operador', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Operador', 'status' => 'Activo'],
+            'usuarios' => ['fullName' => 'Operador', 'username' => 'operador', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Administrador', 'status' => 'Activo'],
             'camiones' => ['plate' => 'abc-123', 'brand' => 'Volvo', 'model' => 'FH', 'year' => 2020, 'vehicleType' => 'Tractocamión', 'capacity' => 30, 'status' => 'Disponible'],
             'conductores' => ['name' => 'Juan', 'identity' => '12345', 'license' => 'LIC123', 'category' => 'C', 'expiresAt' => '2027-10-08', 'phone' => '70000000', 'truck_id' => 1, 'status' => 'Activo'],
             'clientes' => ['name' => 'Cliente', 'nit' => '123456', 'phone' => '70000000', 'email' => 'cliente@example.com', 'address' => 'Cochabamba', 'contact' => 'Ana'],
@@ -114,7 +122,7 @@ class RegistrationTest extends TestCase
         $this->postJson('/api/clientes', [...$fixtures['clientes'], 'nit' => '999', 'email' => 'invalid'])->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->deleteJson('/api/clientes/1')->assertConflict();
         $this->deleteJson('/api/usuarios/1')->assertUnprocessable();
-        $this->putJson('/api/usuarios/1', ['fullName' => 'Admin', 'username' => 'admin', 'role' => 'Usuario', 'status' => 'Activo'])->assertUnprocessable();
+        $this->putJson('/api/usuarios/1', ['fullName' => 'Admin', 'username' => 'admin', 'role' => 'Chofer', 'status' => 'Activo'])->assertUnprocessable();
         $this->putJson('/api/camiones/999', $fixtures['camiones'])->assertNotFound();
         $this->deleteJson('/api/camiones/999')->assertNotFound();
         foreach (array_reverse(array_keys($fixtures)) as $module) {
@@ -129,26 +137,70 @@ class RegistrationTest extends TestCase
 
     public function test_public_account_login_and_permissions(): void
     {
+        config(['app.public_registration' => true]);
         $this->postJson('/api/clientes', [])->assertUnauthorized();
         $payload = ['fullName' => 'Nuevo', 'username' => 'NUEVO', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Administrador'];
-        $this->postJson('/api/register', $payload)->assertCreated()->assertJsonPath('data.role', 'Usuario')->assertJsonMissingPath('data.password');
+        $this->postJson('/api/register', $payload)->assertUnprocessable()->assertJsonValidationErrors('role');
+        $payload['role'] = 'Chofer';
+        $this->postJson('/api/register', $payload)->assertCreated()->assertJsonPath('data.role', 'Chofer')->assertJsonMissingPath('data.password');
         $this->assertDatabaseHas('usuarios', ['username' => 'nuevo']);
         $this->postJson('/api/register', $payload)->assertUnprocessable()->assertJsonValidationErrors('username');
         $this->postJson('/api/register', [...$payload, 'username' => 'bad', 'password_confirmation' => 'other'])->assertUnprocessable()->assertJsonValidationErrors('password');
         $token = $this->postJson('/api/login', ['username' => 'nuevo', 'password' => 'secure123'])->assertOk()->json('token');
         $this->withToken($token)->getJson('/api/usuarios')->assertForbidden();
-        $this->postJson('/api/usuarios', $payload)->assertForbidden();
-        $this->putJson('/api/usuarios/1', $payload)->assertForbidden();
-        $this->deleteJson('/api/usuarios/1')->assertForbidden();
+        $this->postJson('/api/usuarios', [...$payload, 'username' => 'otro', 'status' => 'Activo'])->assertForbidden();
+        $this->withToken($this->administrator());
+        $this->postJson('/api/usuarios', [...$payload, 'username' => 'otro', 'status' => 'Activo'])->assertCreated();
+        $this->putJson('/api/usuarios/3', [...$payload, 'username' => 'otro', 'role' => 'Chofer', 'status' => 'Activo'])->assertOk();
+        $this->deleteJson('/api/usuarios/3')->assertNoContent();
         DB::table('access_tokens')->update(['expires_at' => now()->subMinute()]);
         $this->getJson('/api/clientes')->assertUnauthorized();
     }
 
+    public function test_driver_dashboard_uses_linked_identity_and_limits_access(): void
+    {
+        $this->withToken($this->administrator());
+        $fixtures = [
+            'usuarios' => ['fullName' => 'Operador', 'username' => 'operador', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Administrador', 'status' => 'Activo'],
+            'camiones' => ['plate' => 'abc-123', 'brand' => 'Volvo', 'model' => 'FH', 'year' => 2020, 'vehicleType' => 'Tractocamión', 'capacity' => 30, 'status' => 'Disponible'],
+            'conductores' => ['name' => 'Juan', 'identity' => '12345', 'license' => 'LIC123', 'category' => 'C', 'expiresAt' => '2027-10-08', 'phone' => '70000000', 'truck_id' => 1, 'status' => 'Activo'],
+            'clientes' => ['name' => 'Cliente', 'nit' => '123456', 'phone' => '70000000', 'email' => 'cliente@example.com', 'address' => 'Cochabamba', 'contact' => 'Ana'],
+            'cargas' => ['description' => 'Cemento', 'type' => 'General', 'weight' => 20, 'origin' => 'Cochabamba', 'destination' => 'La Paz', 'client_id' => 1, 'freight' => 5000, 'departureDate' => '2026-10-08', 'arrivalDate' => '2026-10-09', 'status' => 'Programada'],
+            'viajes' => ['description' => 'Viaje de cemento', 'client_id' => 1, 'cargo_id' => 1, 'truck_id' => 1, 'driver_id' => 1, 'origin' => 'Cochabamba', 'destination' => 'La Paz', 'date' => '2026-10-08', 'freight' => 5000, 'status' => 'Programado'],
+            'combustible' => ['date' => '2026-10-08', 'truck_id' => 1, 'trip_id' => 1, 'liters' => 100, 'price' => 3.74, 'odometer' => 10000, 'location' => 'Estación'],
+            'mantenimiento' => ['truck_id' => 1, 'description' => 'Cambio de aceite', 'type' => 'Preventivo', 'date' => '2026-10-08', 'odometer' => 10000, 'cost' => 300, 'workshop' => 'Taller', 'nextDate' => '2026-11-08', 'status' => 'Realizado'],
+        ];
+        foreach ($fixtures as $module => $payload) $this->postJson('/api/'.$module, $payload)->assertCreated();
+        $driver = (array) DB::table('conductores')->find(1);
+        unset($driver['id']);
+        $otherDriver = DB::table('conductores')->insertGetId([...$driver, 'identity' => 'other-id', 'license' => 'other-license']);
+        $trip = (array) DB::table('viajes')->first();
+        unset($trip['id']);
+        $otherTrip = DB::table('viajes')->insertGetId([...$trip, 'driver_id' => $otherDriver, 'description' => 'PRIVATE OTHER TRIP']);
+        $payload = ['fullName' => 'Cuenta con otro nombre', 'username' => 'chofer', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Chofer', 'status' => 'Activo', 'driver_id' => 1];
+        $user = $this->postJson('/api/usuarios', $payload)->assertCreated()->json('data.id');
+        $token = $this->postJson('/api/login', ['username' => 'chofer', 'password' => 'secure123'])->assertOk()->json('token');
+        $result = $this->withToken($token)->getJson('/api/chofer/resumen')->assertOk()->assertJsonPath('linked', true);
+        $this->assertNotEmpty($result->json('trips'));
+        $this->assertNotContains($otherTrip, array_column($result->json('trips'), 'id'));
+        $result->assertJsonMissing(['description' => 'PRIVATE OTHER TRIP']);
+        $this->getJson('/api/viajes')->assertForbidden();
+        $this->getJson('/api/gps/location')->assertForbidden();
+        $this->postJson('/api/chofer/resumen')->assertStatus(405);
+        DB::table('usuarios')->where('id', $user)->update(['driver_id' => null]);
+        $this->getJson('/api/chofer/resumen')->assertOk()->assertJsonPath('linked', false)->assertJsonCount(0, 'trips');
+        config(['app.public_registration' => true]);
+        $this->postJson('/api/register', [...$payload, 'username' => 'nuevo'])->assertCreated()->assertJsonPath('data.driver_id', null);
+    }
+
     public function test_driver_cannot_create_records_and_inactive_account_cannot_login(): void
     {
+        config(['app.public_registration' => true]);
         $this->postJson('/api/register', ['fullName' => 'Chofer', 'username' => 'chofer', 'password' => 'secure123', 'password_confirmation' => 'secure123', 'role' => 'Chofer'])->assertCreated();
         $token = $this->postJson('/api/login', ['username' => 'chofer', 'password' => 'secure123'])->assertOk()->json('token');
         $this->withToken($token)->postJson('/api/camiones', [])->assertForbidden();
+        $this->getJson('/api/usuarios')->assertForbidden();
+        $this->postJson('/api/usuarios', [])->assertForbidden();
         $this->putJson('/api/camiones/1', [])->assertForbidden();
         $this->deleteJson('/api/camiones/1')->assertForbidden();
         DB::table('usuarios')->update(['status' => 'Inactivo']);
